@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+title: Cyberpunk Vision Data Collector
+type: software
+message: >-
+  If you publish a dataset collected with this tool or report results based on
+  such a dataset, please cite the software and the version used.
+authors:
+  - given-names: Igor
+    family-names: Budzyński
+version: '0.36.37'
+url: https://github.com/iBudzynski/Cyberpunk-Vision-Data-Collector
+license: PolyForm-Noncommercial-1.0.0
