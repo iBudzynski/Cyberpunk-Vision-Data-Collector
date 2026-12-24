@@ -1,0 +1,381 @@
+{
+  "repository": "https://github.com/dimkatet/REDGraph.git",
+  "upstream_version": "0.6.0",
+  "upstream_commit": "29b7799e434101d5d6341eec4a609093bdd76e2a",
+  "integration_revision": 76,
+  "build_id": "0.6.0+cvdc.76",
+  "build_info_abi": 2,
+  "mask_api_version": 20,
+  "transparent_mask_version": 1,
+  "transparent_mask_diagnostic_version": 1,
+  "transparent_mask_03637_audit": {
+    "observed_03636_draws": 533,
+    "frozen_om_rejections": 532,
+    "recorded_transparent_graph_groups": 144,
+    "qualified_graph_render_elements": 432,
+    "observed_draw_binding_rows_in_qualified_scopes": 348,
+    "gpu_ab_cases": 144,
+    "original_and_restored_bytes_identical": 87588864,
+    "runtime_status": "separate SetRenderTargetsMain scope verified in recorded graphs and frozen descriptor restoration tested on GPU; in-game composition pending"
+  },
+  "transparent_mask_03636_audit": {
+    "observed_03635_draws": 1371,
+    "observed_03635_pso_shader_structures": 48,
+    "qualified_pso_shader_structures": 47,
+    "qualified_observed_draws": 1369,
+    "new_target0_target2_draws": 123,
+    "gpu_ab_cases": 144,
+    "original_bytes_identical": 51757056,
+    "runtime_status": "exact native tracker submission proof and diagnostic owner join enabled; in-game verification pending"
+  },
+  "transparent_mask_03635_audit": {
+    "policy": "original read-only D32 transparent 3RT shader, full-draw owner and original color evidence, private depth replay and independent domain validation; no shader hash whitelist",
+    "observed_03634_draws": 215,
+    "observed_pairs_qualified_offline": 17,
+    "gpu_ab_cases": 112,
+    "original_bytes_identical": 40255488,
+    "max_slots": 20,
+    "combined_resource_budget_bytes": 1073741824,
+    "runtime_status": "composition enabled for independently certified pixels in native and post masks; in-game verification of binding, writer coverage and accepted pixels pending"
+  },
+  "renderer_id_depth_owner_observation_version": 1,
+  "mask_depth_owner_replay_version": 1,
+  "renderer_id_empty_observation_version": 1,
+  "dither_upload_version": 1,
+  "renderer_id_probe_version": 2,
+  "renderer_id_mask_version": 5,
+  "renderer_id_diagnostic_version": 3,
+  "renderer_id_binding_diagnostic_version": 2,
+  "renderer_id_prewarm_version": 4,
+  "renderer_id_preparation_diagnostic_version": 2,
+  "renderer_id_diagnostic_v4_version": 4,
+  "renderer_id_scheduler_version": 1,
+  "renderer_id_fragment_raw_version": 3,
+  "renderer_id_transparent_diagnostic_version": 2,
+  "coverage_diagnostic_version": 2,
+  "srv_registry_diagnostic_version": 1,
+  "srv_registry_diagnostic_v2_version": 2,
+  "gpu_retirement_status_version": 1,
+  "coverage_vrs_diagnostic_version": 1,
+  "coverage_vrs_map_version": 1,
+  "renderer_id_owner_raw_version": 5,
+  "dither_state_version": 2,
+  "shader_qualification_03632_audit": {
+    "policy": "original-program ID rewrite; no discard-count gate for read-only opaque materials or exact raster-Z opaque hair; original PSO stencil, flow and binding checks; wave coverage separated from split replay; preserve prior qualified paths",
+    "catalog_source": "Both pinned Cyberpunk 2077 2.5 caches and all non-null VS/PS pairs from CompiledTechnique",
+    "distinct_pairs": 13017,
+    "id_gbuffer_hair_pairs": 5521,
+    "id_validated_rewrites": 4669,
+    "id_new_validated_rewrites": 217,
+    "id_previous_validated_losses": 0,
+    "hair_solid_pairs_validated": 272,
+    "replay_shader_candidates_require_actual_pso": 4427,
+    "pair_qualification_sha256": "e093178dcec711bf280f66e787a1431544d0bb12f35fffbb598ffaf7a0a78c0d",
+    "wave_dependent_id_only_pairs": 140,
+    "id_rejected_uav_pairs": 14,
+    "id_rejected_multiple_wave_pairs": 16,
+    "id_rejected_non_raster_shader_depth_pairs": 8,
+    "runtime_acceptance": "pending actual game 2.5 draw, PSO, ownership, depth and native/post DLSS mask coverage"
+  },
+  "coverage_03629_audit": {
+    "policy": "exact observed owner components and original draw tags, positive bitwise depth match for excluded crowd; no shader hash whitelist or blanket body/decor recognition",
+    "crowd_assets": "local Cyberpunk 2077 2.5 installed archive audit of 110 q303 paradise and 42 inst_club templates, 1249 accepted mesh components, 863 unique mesh/AnimSet/sample/source/root keys",
+    "crowd_archive_manifest_sha256": "7ef7e8a02f1664bf9a795a9e15b0f32ad385af980d56906c60c563307706cd37",
+    "crowd_catalog_sha256": "c9f602cee72282ca82d8901566034415c820c5ec55da5a93ede7ce89dc8a03d5",
+    "noise_state": "whole observed SRV array state or native texture identity, uniform current/first C0, exact 2.5 native tracker and ordered queue submission, marker/fence and live descriptor provenance",
+    "vrs_map": "same draw and actual R8_UINT shading-rate source, exact local or reconciled native first-use state, marker/fence and submission graph, bounded 32 maps; no effective rate claim",
+    "skinning_cpu_budget_bytes": 1073741824,
+    "skinning_gpu_budget_bytes": 268435456,
+    "runtime_acceptance": "pending game 2.5 verification of crowd rejection, actual t67 and VRS staging and survival of previous mask/pose captures"
+  },
+  "coverage_03628_audit": {
+    "policy": "exact heap identity and aligned CPU slots, fail-closed shared slot writes, audited live allocator context, bounded historical provenance, no inferred material coverage",
+    "srv_runtime_contract": "current overlapping aligned destination range only; verified native CreateSRV and CopyDescriptors caller frames and immutable copied payload; exact live heap ticket; conservative revocation on late enrollment or incomplete observation; separate depth t0 view capacity",
+    "srv_regression_test": "0.36.27 reproduces disjoint-residue interval refusal; 0.36.28 registers both heaps, isolates exact token conflicts, retains verified CPU sources, rejects expired destination tickets and invalidates uncertain transit history; real D3D12/Agility 615 WARP and RTX 4070 Ti hook and t67 comparisons (8192 equal words per adapter)",
+    "camera": "local Streamline 2.14.1 result 39 is eWarnOutOfVRAM; passive retirement fence and reap watermark before rearm or new request; retain rejection of failed Evaluate",
+    "mask": "32 RTX 4070 Ti A/B scenarios with original game shader pairs, exact GBuffer/depth/stencil outputs; differing prepass and GBuffer VRS yields uncovered raw tags; balanced dithering diagnostics and passive VRS observation",
+    "runtime_acceptance": "pending game 2.5 verification of actual SRV bindings, memory headroom and VRS at draw"
+  },
+  "srv_registry_03627_audit": {
+    "policy": "actual bound CBV/SRV/UAV heap plus native command-list device identity; independent enrollment at successful audited InitDevice boundary; no historical slot reconstruction",
+    "game_250_layout": "CPU heap 0x14519c0 (0x28000 slots), visible heap 0x14f1e78 (1000000 slots), actual device 0x14104a8 relative to DeviceData; seven instruction signatures checked against local PE",
+    "regression_test": "D3D12 WARP and RTX 4070 Ti using local Agility SDK 615: actual COM hooks, deliberately missed heap creation, safe initializer enrollment, unobserved slots, exact bound GPU-to-CPU slot and heap identity, multiple SRVs and descriptor ranges, overwrite, heap replacement, quota recovery, resource lifetime and hook detach",
+    "gpu_test": "8192 float32 words per adapter from two layers of R16G16B16A16_UNORM array, direct descriptor and reconstructed private SRV bitwise equal; marker and CPU UNORM reference verified",
+    "runtime_acceptance": "pending representative game 2.5 capture; previous session identified missing SRV heap mapping but not its detailed registration rejection"
+  },
+  "coverage_03626_audit": {
+    "cache": "shader_final.cache and staticshader_final.cache; pinned SHA-256 per skinning_shader_audit",
+    "policy": "read-only descriptor provenance and material/depth evidence; all null-PS prepass is geometry only; DeferredDecals and Hair material classes are diagnostic; no unverified transparent/material mask composition",
+    "noise_registry_test": "D3D12 WARP: 12000 copies into 1M-slot visible heap, multi-range copy, source/slot revisions, source quota, retarget, release/reuse and private RTV/DSV copies; RTX 4070 Ti: 64x64x68 DXGI11 SRV first-slice 4, two 4096-word layers identical to native GPU load and CPU UNORM reference",
+    "null_ps_gpu_test": "WARP: four actual original VS, three scenarios each with 8747,3355,7571 covered pixels, bitwise depth equality and preserved private stencil, rejection of incompatible bias/stencil/write state",
+    "null_ps_vs": [
+      "88458774464c68f44f0c0cf62192a36f",
+      "8c15e55fb919d195c960fba8e5cc2d3b",
+      "4d907e88b3c379e60da5d7a19ad885cf",
+      "cf07fae817a97c48c8021b8b393fdcbd"
+    ],
+    "material_gpu_test": "WARP: 10 actual DeferredDecals PS with synthetic SRC_ALPHA blending and resource inputs, nonzero material writes, bitwise repeated outputs, occlusion, dithering and write-zero depth; two HairBaseColor and two HairSolid PS statically inspected",
+    "transparent_gpu_test": "RTX 4070 Ti: 80 actual shader scenarios, 28753920 matching original RTV0/RTV2/D32 bytes, 2211840 exact per-pixel GE vs private stencil predicate checks; 7 controlled GPU blend/conflict cases",
+    "d32_cpu_test": "20 verified PE/instruction/unwind signatures, three RUNTIME_FUNCTION entries and 12 active-use tracker scenarios including mismatched Main Begin, access, nesting, holder, context and lifetime recovery",
+    "material_roi_test": "WARP and RTX 4070 Ti: exact 64x64 RT delta maps, private frozen OM descriptors, sparse [10,0,61] RTs, signed zero and nonfinite half-RGB cases, marker/fence/retire; read-only D32 state224 with 8192 exact float32 pre/post words, full depth unchanged, restored graphics and compute state",
+    "collector_contract_test": "four valid and 26 invalid coverage v2 synthetic cases using production comparison, readback validation and JSON functions; compact depth words, ROI masks, native/post comparison and owner histograms checked",
+    "runtime_status": "pending 2.5 in-game validation of actual material contribution and D32/RGB/native/post linkage; no finalized transparent/decal/hair additions to masks"
+  },
+  "coverage_03625_audit": {
+    "cache": "shader_final.cache, pinned game 2.5 source in skinning_shader_audit",
+    "policy": "3RT wave/discard and depth-only zero-RT class independently inspected; selected draw DSV and graph identity, no hash whitelist for qualification; blended and transparent evidence diagnostic only",
+    "gpu_test": "RTX 4070 Ti: 42 original cache shader scenarios; 9400320 GBuffer/D32/S8 bytes and 116485 tags equal, 1105920 depth-only D32 bytes and 53564 covered pixels equal, 5640192 blended material/D32/S8 bytes equal, 81135 material changed pixels; independent hologram A/B 144 scenarios and 67682304 bytes equal",
+    "observed_wave_discard_sample": [
+      "9f076f95cec5f2d4a517c8833c66c235",
+      "ea302bd3816d3bd21ea2a531a7ec1ed0"
+    ],
+    "depth_samples": [
+      [
+        "1f1014ed95ffd3ff614f4b49c576c01b",
+        "150f6319ed6063dc4236a5cbbc5f3ac5"
+      ],
+      [
+        "ee05912930ff559c88ce04335404afc4",
+        "e564768c711e586e8023464ce1dce2bf"
+      ]
+    ],
+    "blended_samples": [
+      [
+        "9de02e5f1d07c35b3f66cc5d2c477cdc",
+        "f22cb6bb860d1d5c130789661c006455"
+      ],
+      [
+        "2ccb3779960d53ea716ae0a5601e3478",
+        "f22cb6bb860d1d5c130789661c006455"
+      ],
+      [
+        "2ccb3779960d53ea716ae0a5601e3478",
+        "6968e9f5ea307a74e3c08f25aa66cd0f"
+      ]
+    ],
+    "dither_probe_test": "RTX 4070 Ti: 8 exact marker and constant scenarios, 16384 float32 texture words exact, 16384 untouched sentinel words, restored original graphics and compute descriptor tables; WARP descriptor and command-list hook install/forward/detach verified",
+    "transparent_samples": [
+      [
+        "c1c83f18bfdcfde8da67c8380ff49fbb",
+        "673cd485ba824e3133fa4a1ecae80d01"
+      ],
+      [
+        "c1c83f18bfdcfde8da67c8380ff49fbb",
+        "dc2cece8f92c73efd49d3af4583036fa"
+      ]
+    ],
+    "runtime_status": "pending in-game validation; transparent domain linkage and composition not enabled"
+  },
+  "opaque_wave_replay_audit": {
+    "policy": "instanced 3/4-target GBuffer, nonzero material write masks, safe split IA and no SV_InstanceID, exact dynamic DXIL inspection, wave bit OR without shader depth/coverage/UAV, verified single entry discard before wave for 4 targets, original VS clip distance, original shaders private DSV, certified draw DSV/native scene identity",
+    "cache": "shader_final.cache, pinned game 2.5 source in skinning_shader_audit",
+    "gpu_samples": [
+      [
+        "33f2a6f851ab198e19c85985c5e0508f",
+        "d11daf58b2bf656c917253e1de59abfb"
+      ],
+      [
+        "a899cba0e323af49591798ae319e21bd",
+        "d11daf58b2bf656c917253e1de59abfb"
+      ],
+      [
+        "a899cba0e323af49591798ae319e21bd",
+        "be6817ac497bdcfe63a73473d317873d"
+      ],
+      [
+        "ca78a8798bfa5b1a45211fe1e3a5dbdb",
+        "be6817ac497bdcfe63a73473d317873d"
+      ],
+      [
+        "33f2a6f851ab198e19c85985c5e0508f",
+        "be6817ac497bdcfe63a73473d317873d"
+      ],
+      [
+        "0b3bd4de5a0b2cddefb997f95ae09927",
+        "6797874c6a0a956b0870479077238278"
+      ],
+      [
+        "09462e51dd9957f598fa889dead8a8e5",
+        "6797874c6a0a956b0870479077238278"
+      ]
+    ],
+    "gpu_test": "RTX 4070 Ti: previous 16 scenarios plus 42 new scenarios for remaining five pairs, 52752384 new GBuffer/D32/S8 bytes compared, 0 differences, 240976 matching positive labels, actual zero-write and velocity-only negatives, split IA/InstanceID negatives, both DepthWrite ALL/ZERO",
+    "runtime_status": "pending in-game validation"
+  },
+  "red4ext_sdk_commit": "671b27661ad58c3d86cd8b3d1760fdb227c47f28",
+  "instance_owner_api_version": 2,
+  "skinning_api_version": 14,
+  "gbuffer_mask_pair_audit": {
+    "policy": "observed_pair_with_audited_stages_and_compiled_gbuffer_technique",
+    "pairs": 71,
+    "discard_pairs": 32,
+    "catalog_encoding": "sorted lowercase VS,PS,PS feature bits followed by LF per row",
+    "catalog_sha256": "a32352928758d8ce9ee8f9459bc4e07cc35e129bcdb3cc977d7f27e15803dea0",
+    "cache": "shader_final.cache, pinned game 2.5 source in skinning_shader_audit",
+    "runtime_status": "pending in-game coverage validation"
+  },
+  "hair_mask_pair_audit": {
+    "policy": "observed_solid_hair_velbuff_pairs_with_existing_audited_stencil_pixel_shaders",
+    "pairs": 3,
+    "catalog_encoding": "sorted lowercase VS,PS,PS feature bits followed by LF per row",
+    "catalog_sha256": "d02c8680cba3b97a93cda01f1a1cf52c435137a3bdbdc82a0aad10ff394e8a5f",
+    "runtime_status": "pending in-game coverage validation"
+  },
+  "full_mask_cache_audit": {
+    "policy": "exact_pair_and_container_sha256; exclusive_regular_gbuffer_or_solid_hair; audited_read_only_dxil",
+    "audited_vs": 4388,
+    "audited_ps": 3350,
+    "technique_records": 20716,
+    "distinct_pairs_with_ps": 13017,
+    "qualified_regular_gbuffer_pairs": 3193,
+    "qualified_solid_hair_pairs": 18,
+    "total_qualified_pairs": 3211,
+    "new_pairs": 3068,
+    "container_digests": 1847,
+    "pair_catalog_sha256": "58488f226ba421eb2f309b017a879d3ac634d5d76e9a73a32715be1975238b81",
+    "container_catalog_sha256": "2da2aaed75cdfac64b1aeb9c65fb0cfb0796ede5f868e7df1f068ed41de8a073",
+    "cache_sources": "same pinned game 2.5 caches as skinning_shader_audit",
+    "runtime_status": "pending in-game coverage validation"
+  },
+  "skinning_shader_audit": {
+    "policy": "current_raw_t10_float3x4_to_SV_Position_v1",
+    "unique_vertex_shader_containers": 4388,
+    "skinning_input_vertex_shaders": 3071,
+    "verified_palette_vertex_shaders": 2369,
+    "catalog_sha256": "b9783dd626a8d928f8b3d424a40befe0771ad3b81f0909b7842b234f94b3f2ce",
+    "cache_sources": [
+      {
+        "name": "shader_final.cache",
+        "bytes": 176912852,
+        "sha256": "fcce67714691edfac0e19282b28062d57612c2d87dfbb6638550629756417b26"
+      },
+      {
+        "name": "staticshader_final.cache",
+        "bytes": 16192446,
+        "sha256": "768511fc012197f21b460cf363187d59cb9c44fa6b1a0840a1ac5e4032ef62b4"
+      }
+    ]
+  },
+  "camera_api_version": 12,
+  "camera_shader_audit": {
+    "policy": "VS_b1_rows_28_31_to_SV_Position_with_fixed_point_origin_row_38_v1",
+    "verified_vertex_shaders": 1501,
+    "catalog_sha256": "50bc3a73c88750db95194266118deae863d111cb2c2525a9066c23c9564a84ca",
+    "cache_sources": "same pinned game 2.5 caches as skinning_shader_audit",
+    "limitations": "current position projection only; representative draw, runtime proof required",
+    "audited_vertex_shaders": 4388,
+    "verified_skinning_vs": 1048,
+    "verified_other_vs": 453,
+    "position_check": "exact float32(int32 GPU b1 row38) * 2^-17 equals Streamline position; native source audited 7ee736..7ee773 and 7eebb6..7eebc6"
+  },
+  "streamline_token_audit": {
+    "interposer_sha256": "8c87c9499461da561edd529aa9bf7831d67d7b94ebb1c1a5ed54ef4934e1ea4c",
+    "game_250_factory_return_set": "7eec9d",
+    "game_250_factory_return_evaluate": "228f6ab",
+    "factory_export_rva": "ba10",
+    "factory_implementation_rva": "ba30",
+    "observed_pool": "six rotating objects, compares explicit index only against latest slot",
+    "policy": "passively observed successful explicit-index factory calls at audited game callsites, stable slot generation and equal frame index, no FrameToken method or private layout read",
+    "runtime_status": "pending in-game validation of revised certificate"
+  },
+  "streamline_volatile_depth_copy_audit": {
+    "common_sha256": "82924a8954dd671e09351c5de0eb87ad0eb25b944cc9f9ab955ca1d9950de15d",
+    "game_250_tag_return": "2e818df",
+    "game_250_transition_call_after_tag": "2e818f0",
+    "sdk_clone_copy_return": "8133d",
+    "sdk_transition_resource_barrier_return": "812a7",
+    "policy": "only a matching original SDK CopyResource on the selected OnlyValidNow tag recording with explicitly observed COPY_SOURCE, full compatible texture, adjacent private readback, frame and generation marker, accepted tag and verified evaluation",
+    "gpu_words_per_adapter": 1242856,
+    "gpu_word_differences": 0,
+    "runtime_status": "GPU fixture and local binary call path validated; actual tag copy and producer-to-tag equivalence pending in-game validation"
+  },
+  "dlss_depth_audit": {
+    "geometry_flow_hash": "61f178d4",
+    "modified_flow_hash": "debf0c27",
+    "producer": "CRenderNode_ModifyDepth",
+    "pixel_shader_hash": "e8544afe49d22533c310e38b5da3c9cc",
+    "vertex_shader_hash": "ebc6c7bdf5bebf6cefabffb9feab42d9",
+    "constant_registers": [
+      0,
+      1,
+      6,
+      12
+    ],
+    "replay": "original fullscreen shaders, depth ALWAYS, private DSV, full viewport/scissor, no predication/stencil/color targets",
+    "native_depth_threshold": "float32(0.9)",
+    "rule": "exact geometry-to-producer input, original VS/PS replay-to-output, and producer-to-tagged-DLSS payload proof; no threshold exemption",
+    "game_250_call_chain": [
+      "ApplyDLSS:77f2e3",
+      "manager:228f210",
+      "depth_tag:228f47b",
+      "SetTag:2e818d9",
+      "Evaluate:228f815"
+    ],
+    "shared_camera_components": "cb12 rows 21..24.xyz and 27.zw, bit-exact; differences outside consumed components reported separately",
+    "pixel_mapping": "cb6 row0=(1,1,0,0); row1 clamp preserves native pixel indices",
+    "source_snapshot": "shared compute Texture2D<float>.Load/asuint to private R32_UINT UAV; NPSR required, original source state unchanged",
+    "deferred_state_proof": "API6: explicit plane states, native first-use and alias/reseed lifetime anchors; actual direct-queue order, no self-edge",
+    "diagnostic_export": "ModifyDepth input R32_FLOAT and bit-exact R32_UINT difference; same-frame bounded command journal with submission graph, frozen GPU constants; commands are candidates, not per-pixel causality proof",
+    "producer_chain": "independent early input/replay/tag certificate; legacy correction still requires later geometry equality; full bit-exact payloads, no epsilon"
+  },
+  "palette_draw_applicability_audit": {
+    "scope": "no direct VS palette consumption; not evidence of absent preceding deformation",
+    "cache": "shader_final.cache; pinned game 2.5 source in skinning_shader_audit",
+    "vertex_shaders": [
+      "4b6312c5df247309cfaaa1b1007f5605",
+      "63b953ceda8a5e56c1ab75dbbcac0962"
+    ],
+    "requirements": "actual per-draw PSO and recording, no GS/HS/DS/stream output, audited MeshStatic IA, bound transform stream48/64; independent of mask whitelist"
+  },
+  "mask_material_recovery_version": 2,
+  "coverage_03630_audit": {
+    "policy": "exact component/template identity and positive bitwise depth for excluded prepared corpses; private full-rate material PS replay with exact D32 and matching resolved label; no shader hash whitelist",
+    "prepared_body_catalog_sha256": "a196d1d5e50ae8439e2b8469c8389d1a86b1b81fbe3fe036735ef3cb72a241e6",
+    "prepared_body_archive_audit_sha256": "1f677ab4812e6ffc2769132d2cbdaa867a6020e8f68d944d65d3ef9dccc26856",
+    "rig_profile_sha256": "e69e5849dca2b6679763a58e3a22b5658ce55755ca4cb276db748f2fbe98547a",
+    "prepared_body_catalog": "27 templates, 476 appearances, 429 positive groups, 3023 exact keys",
+    "noise_state": "targeted independent native first-use tracker lookup with positive absence of current map key and untouched journal; exact holder and live state, original prefix and submission checks; bypass remains unavailable",
+    "vrs_recovery_gpu": "RTX 4070 Ti: 32 scenarios with actual game shaders; 29924 synthetic missing material ID pixels confirmed with private 1x1 replay and exact scene D32; original GBuffer/D32/S8 unchanged",
+    "rig_profile": "1464 named installed rig assets; exact 68-name Minotaur mechanical profile distinguishes rejected non-humanoid; retain all 66 required humanoid joints",
+    "runtime_acceptance": "pending game 2.5 verification",
+    "shader_classes_gpu_test": "RTX 4070 Ti: 168 actual four-pair A/B scenarios, 32 previous regression scenarios and 16 rejected PSO negatives; exact GBuffer, depth, stencil, raster ID and private original replay, including actual stencil copy and t8",
+    "observed_shader_pairs": [
+      "1d4e8dd2/efc02428",
+      "08c74c6d/fbc2e62d",
+      "81d460d1/cdc241e8",
+      "15eacfb4/fbc2e62d"
+    ],
+    "added_dither_probe_shader_sha256": {
+      "cdc241e8": "fb8a0c1fc781e0d90ac278802da1fc1b36aeace0811d0fa643ba14d5ab783007",
+      "efc02428": "bd64ec9a524c5cfa3980e31386f059296d2d2218704b40506232cd54de354f92",
+      "fbc2e62d": "200e7c167cc9ea8e0ad404c0743db9fb387f70096d8002f021262f8e864f9ec7"
+    },
+    "noise_state_gpu_test": "RTX 4070 Ti and WARP, 33097/33099 checks; 32768 exact float words including 16384 A/B words; independently validated first-only and holder cases",
+    "sparse_gpu_test": "production generated merge and resolve shaders: exact material depth, distinct owners, ambiguity, late classic merge, disabled proof null UAV and explicit overflow on RTX 4070 Ti",
+    "collector_test": "actual planning, raw owner tag, strict owner registry identity and class, positive exact depth rejection, no raw tag/no native-ID-draw recovery, proof/replay matching"
+  },
+  "coverage_03631_audit": {
+    "policy": "visible mechanical NPC exclusion, gameplay body-carry gate, stable registry and independent actual untagged-buffer observation; original-rate material depth proof, four-target conservative hair and structural solid opaque class",
+    "rig_profile_sha256": "5d8933a74d38ca98c0a082ff5f004d7cc3753ef24c07ba145cddfc6ad503dcc8",
+    "mechanical_rig_profiles": {
+      "minotaur": {"depot_hash": "5549356298185498810", "names": 68, "resource_sha256": "c124f8c189127ff50179c3f0e2ab1ab4c29c2dc7c2fd835bfb8533a53e1c029a"},
+      "bombus": {"depot_hash": "9584269124181287976", "names": 37, "resource_sha256": "f21599b6c4b1a44abe5e0d8380d9700e7baf402b44b204816f35ee1f487c2179"},
+      "wyvern": {"depot_hash": "3582855570222387680", "names": 52, "resource_sha256": "96bb57d106e3a56e23ad83367f7f666f0c70a7037a120839eb0239645fd2829a"}
+    },
+    "observed_hair_shader_pairs": ["c40cd721/bf487d4c", "c40cd721/2013fc7e"],
+    "added_dither_probe_shader_sha256": {"bf487d4c": "8521d9f6b54704aa6fa4640b203fa85296e676d3d7f416ddd878e99e0930e252"},
+    "noise_upload_reference": {
+      "depot_path": "engine/textures/noise/bluenoise_64_rg.texarray",
+      "depot_hash": "15240493455059713654",
+      "payload_bytes": 2097152,
+      "payload_sha256": "0f142e95b8fd4c9252b7993938c94959cdd16a80077c44b193ed101605fc40d5",
+      "source_pin_budget_bytes": 536870912,
+      "requirements": "observed committed resource and native CopyTextureRegion return 0x34333a, adjacent full upload mirror on actual COPY list and queue, canonical COM identity and validated lifecycle, exact payload digest, revalidated holder and SRV; no asset fallback"
+    },
+    "shader_classes_gpu_test": "RTX 4070 Ti: 264 A/B scenarios including 96 Johnny scenarios and 168 regression scenarios; original GBuffer, depth, stencil, ID and raster depth all equal; 24 negative PSO cases; 10 Ready hair contract checks",
+    "vrs_gpu_test": "RTX 4070 Ti: 224 A/B including 56 with a physical Tier 2 VRS image; 1240168 original material pixels, zero original-rate false proofs and zero output differences; counterfactual 1x1 gave 52383 false proofs among 104766 raw-clear pixels with depth; original-rate sparse merge/resolve regression passed",
+    "noise_upload_gpu_test": "actual COM hooks RTX 4070 Ti 1638921 checks and WARP 1638923 checks, exact all uint16 UNORM GPU Load comparisons, all 64 slices and six component mappings, marker/fence, reset, duplicate submit, alias identity, late hook refusal, mutation and incomplete upload negatives; test-only source predicate and digest substituted for fixture",
+    "collector_test": "dataset gate, known mechanical profiles, actual RGB equality, existing excluded-body regression, 24 empty observation and registry policy checks, code review and Release verification",
+    "runtime_acceptance": "pending game 2.5 verification"
+  }
+}

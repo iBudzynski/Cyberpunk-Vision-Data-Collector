@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{83A9A8CD-3DC6-4D11-BE56-CC1C5FAE9C28}</ProjectGuid>
+    <Keyword>MakeFileProj</Keyword>
+    <ProjectName>CyberpunkVisionDataCollector</ProjectName>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+    <PreferredToolArchitecture>x64</PreferredToolArchitecture>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Makefile</ConfigurationType>
+    <PlatformToolset>v145</PlatformToolset>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <!-- The IDE delegates compilation to CMake; it does not maintain a second build configuration. -->
+    <CMakeCommand Condition="'$(CMakeCommand)' == ''">$(VSInstallDir)Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe</CMakeCommand>
+    <CMakeCommand Condition="!Exists('$(CMakeCommand)')">cmake</CMakeCommand>
+    <NinjaCommand>$(VSInstallDir)Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe</NinjaCommand>
+    <NinjaCommand Condition="!Exists('$(NinjaCommand)')">ninja</NinjaCommand>
+    <CMakeBuildDir>$(MSBuildProjectDirectory)\build\windows-x64</CMakeBuildDir>
+    <CMakeConfigureCommand>"$(CMakeCommand)" --preset windows-x64 -S "$(MSBuildProjectDirectory)" -DCMAKE_MAKE_PROGRAM:FILEPATH="$(NinjaCommand)"</CMakeConfigureCommand>
+    <CMakeBuildTarget>cvdc_build</CMakeBuildTarget>
+    <CMakeBuildTarget Condition="'$(Configuration)' == 'Release'">cvdc_release</CMakeBuildTarget>
+    <CMakeBuildCommand>"$(CMakeCommand)" --build "$(CMakeBuildDir)" --config $(Configuration) --target $(CMakeBuildTarget)</CMakeBuildCommand>
+    <NMakeBuildCommandLine>$(CMakeConfigureCommand) &amp;&amp; $(CMakeBuildCommand)</NMakeBuildCommandLine>
+    <NMakeReBuildCommandLine>$(CMakeConfigureCommand) &amp;&amp; $(CMakeBuildCommand) --clean-first</NMakeReBuildCommandLine>
+    <NMakeCleanCommandLine>if exist "$(CMakeBuildDir)\CMakeCache.txt" "$(CMakeCommand)" --build "$(CMakeBuildDir)" --config $(Configuration) --target clean</NMakeCleanCommandLine>
+    <PluginOutputDir>$(CMakeBuildDir)\bin\$(Configuration)\</PluginOutputDir>
+    <PluginOutputDir Condition="'$(Configuration)' == 'Release'">$(CMakeBuildDir)\bin\Release\red4ext\plugins\CyberpunkVisionDataCollector\</PluginOutputDir>
+    <NMakeOutput>$(PluginOutputDir)CyberpunkVisionDataCollector.dll</NMakeOutput>
+    <OutDir>$(PluginOutputDir)</OutDir>
+    <IntDir>$(MSBuildProjectDirectory)\build\visual-studio\$(Configuration)\</IntDir>
+  </PropertyGroup>
+  <!-- CMake supplies SDK include paths and preprocessor definitions after the first configure/build. -->
+  <Import Project="build\windows-x64\intellisense-$(Configuration).props" Condition="Exists('build\windows-x64\intellisense-$(Configuration).props')" />
+  <ItemGroup>
+    <ClCompile Include="src\plugin.cpp" />
+    <ClCompile Include="src\capture.cpp" />
+    <ClCompile Include="src\game_collector.cpp" />
+    <ClCompile Include="src\render_collector.cpp" />
+    <ClCompile Include="src\frame_readback.cpp" />
+    <ClInclude Include="src\capture.hpp" />
+    <ClInclude Include="src\game_collector.hpp" />
+    <ClInclude Include="src\render_collector.hpp" />
+    <ClInclude Include="src\frame_readback.hpp" />
+    <None Include="CMakeLists.txt" />
+    <None Include="CMakePresets.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="REDGraph.vcxproj">
+      <Project>{70ED076B-7C02-4A80-9BE2-A950EC451E37}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

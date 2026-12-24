@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+  </Configurations>
+  <Project Path="REDGraph.vcxproj" Id="70ed076b-7c02-4a80-9be2-a950ec451e37" />
+  <Project Path="CyberpunkVisionDataCollector.vcxproj" Id="83a9a8cd-3dc6-4d11-be56-cc1c5fae9c28" />
+</Solution>

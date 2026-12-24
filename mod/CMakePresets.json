@@ -1,0 +1,45 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 21,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "windows-x64",
+      "displayName": "Windows x64 - MSVC + Ninja",
+      "description": "MSVC from the developer environment, C++20; Debug and Release without generated VS projects.",
+      "generator": "Ninja Multi-Config",
+      "architecture": {
+        "value": "x64",
+        "strategy": "external"
+      },
+      "binaryDir": "${sourceDir}/build/windows-x64",
+      "cacheVariables": {
+        "CMAKE_CXX_COMPILER": "cl",
+        "CMAKE_CONFIGURATION_TYPES": "Debug;Release"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "debug",
+      "displayName": "Debug - collector and REDGraph",
+      "configurePreset": "windows-x64",
+      "configuration": "Debug",
+      "targets": [
+        "cvdc_build"
+      ]
+    },
+    {
+      "name": "release",
+      "displayName": "Release - collector and REDGraph package",
+      "configurePreset": "windows-x64",
+      "configuration": "Release",
+      "targets": [
+        "cvdc_release"
+      ]
+    }
+  ]
+}

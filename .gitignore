@@ -1,0 +1,107 @@
+# Local operating system files
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Local IDE settings
+.vs/
+.idea/
+.vscode/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# CMake / native build output (keep generated files in build directories)
+build/
+cmake-build-*/
+/mod/out/
+/mod/x64/
+/mod/ipch/
+CMakeCache.txt
+CMakeFiles/
+CMakeUserPresets.json
+cmake_install.cmake
+install_manifest.txt
+CPackConfig.cmake
+CPackSourceConfig.cmake
+_CPack_Packages/
+compile_commands.json
+build.ninja
+build-*.ninja
+.ninja_deps
+.ninja_log
+
+# Native binaries, intermediates, and debugger output
+*.dll
+*.exe
+*.lib
+*.exp
+*.obj
+*.o
+*.pch
+*.pdb
+*.idb
+*.iobj
+*.ipdb
+*.ilk
+*.tlog
+*.dmp
+
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Generated packages and local deployment staging
+dist/
+/artifacts/
+/mod/deploy/
+CyberpunkVisionDataCollector-*.zip
+
+# Local acquisition data and processing results
+/data/
+captures/
+processed/
+readback/
+logs/
+*.log
+crash-dumps/
+
+# Local experiments, test reports, and their outputs
+/reports/
+/docs/shader-mask-audit-2026-11-25.csv
+
+# Local Superpowers plans
+/docs/superpowers/
+
+# Local publication drafts and figures
+/docs/publication/
+
+# Local historical PoC specification
+/Cyberpunk_Vision_Data_Collector_PoC_1_0_Specyfikacja.docx
+
+# Local shader bytecode extracted for testing
+*.dxil
+*.cso
+
+# Machine-specific configuration and secrets (keep example configuration)
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Temporary editor / Office files
+~$*
+*.tmp
+*.swp
+*.swo
+*~
