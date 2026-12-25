@@ -1,68 +1,68 @@
-# REDGraph jako część moda
+# REDGraph integration
 
-Aktualną gotowość funkcji i kolejne kroki opisuje [STATUS.md](../STATUS.md).
-Ścieżki `reports/` oznaczają lokalne archiwum eksperymentów.
+[STATUS.md](../STATUS.md) tracks feature readiness and next steps. Paths under
+`reports/` refer to the local experiment archive.
 
-## Historyczna baza i przypięcie
+## Historical upstream base and pinning
 
-Od kolektora 0.5.0 jedna paczka zawiera kolektor oraz nasz build hosta REDGraph.
-Kolektor 0.24.2 tworzy jeden bufor roboczy D32S8 i pulę wpisów
-piksel/NPC, porównywaną na GPU z głębią sceny w maskę instancji. Zachowuje oryginalne VS/PS,
-maskę natywną i odwzorowanie po DLSS. JSON 28, mask API 6, skinning API 9. Pokrycie materiałów
-pozostaje częściowe; stany PSO pominięć są opisane szczegółowo. Etap masek
-widocznych NPC został zaakceptowany dla PoC 2026-11-09 po próbie w grze.
+Since collector 0.5.0, one package has included the collector and our REDGraph host
+build. Collector 0.24.2 creates a D32S8 scratch buffer and a pool of pixel/NPC
+entries that the GPU compares with scene depth to obtain an instance mask. It
+retains the original VS/PS, the native mask, and its post-DLSS reprojection. This
+stage used JSON28, mask API 6, and skinning API 9. Material coverage was partial,
+with detailed PSO records for skips. The visible-NPC mask stage was accepted for
+the PoC on 2026-11-09 after an in-game test.
 
-Jedynym źródłem wersji zależności jest
-`mod/third_party/REDGraph/UPSTREAM.json`:
+`mod/third_party/REDGraph/UPSTREAM.json` is the authoritative dependency manifest.
 
-- upstream: https://github.com/dimkatet/REDGraph.git;
-- wersja: 0.6.0;
-- commit: `29b7799e434101d5d6341eec4a609093bdd76e2a`;
-- build integracji: `0.6.0+cvdc.24`;
-- ABI identyfikacji buildu: 2; API właścicieli instancji: 1; API masek: **6**; skinning API: 7;
-- wspólny RED4ext.SDK: `671b27661ad58c3d86cd8b3d1760fdb227c47f28`.
+- Upstream [dimkatet/REDGraph](https://github.com/dimkatet/REDGraph.git)
+- Upstream version `0.6.0`
+- Upstream commit `29b7799e434101d5d6341eec4a609093bdd76e2a`
+- Integrated build `0.6.0+cvdc.24`
+- Build identification ABI 2, instance-owner API 1, mask API **6**, and skinning API 7
+- Shared RED4ext.SDK commit `671b27661ad58c3d86cd8b3d1760fdb227c47f28`
 
-Źródła są zwykłymi plikami w repozytorium, bez submodułu i wewnętrznego .git.
-Skopiowano wszystkie 102 pliki śledzone przypiętego upstream. Zachowano oryginalną
-licencję MIT, dokumentację i materiały upstream; jego przykłady i self-testy są
-wyłączone we wspólnym buildzie i nie wchodzą do paczki. Nie powstaje nowy projekt
-Python. Przy czystej konfiguracji CMake pobiera tylko przypięty RED4ext.SDK.
-REDGraph nie jest pobierany z sieci ani utrzymywany równolegle w build/_deps.
+The sources are tracked directly in the repository. The import copied all 102
+tracked files at the upstream pin and retained the MIT license, documentation,
+and upstream materials. The combined build disables the upstream examples and
+self-test plugins and omits them from the package. This stage added no Python
+project. A clean CMake configuration fetches only the pinned RED4ext.SDK and uses
+the in-tree REDGraph sources.
 
-## Zmiany względem upstream — rewizja cvdc.1
+## Changes to Upstream — Revision cvdc.1
 
-1. Dodany manifest UPSTREAM.json.
-2. include/rg_host.h i src/core/host.cpp: osobny eksport `rg_cvdc_get_build(abi)`.
-   Zwraca rekord o stałym układzie C z rozmiarem, ABI, build_id, commitem,
-   rewizją i wersją API masek. Rekord/napisy są tylko do odczytu i żyją tak długo
-   jak moduł. Nie zmieniono układu rg_host ani API v1 używanego przez inne mody.
-3. src/plugin.cpp: log identyfikacji naszego buildu.
-4. CMakeLists.txt: kopiowanie licencji i manifestu obok DLL przy wspólnym buildzie.
+1. Added UPSTREAM.json manifesto.
+2. include/rg_host.h and src/core/host.cpp: separate export `rg_cvdc_get_build(abi)`. Returns
+   a record with a fixed C-system with size, ABI, build_id, commit, revision and version of
+   the API masks. Rekord/napisy are read-only and live as long as the module. The rg_host or
+   the V1 API used by other fashions has not been changed.
+3. src/plugin.cpp: our build identification log.
+4. CMakeLists.txt: copying license and manifesto next to DLL at a common build.
 
-Nie zmieniano hooków, rejestru proxy, shaderów gry, limitów ani renderowania.
-To przygotowanie utrzymania i dystrybucji, nie rozwiązanie mapowania instancji.
+There were no changes to the hooks, proxy register, game shaders, limits or rendering. This is
+a preparation of maintenance and distribution, not an instance mapping solution.
 
-Kolektor sprawdza osobny eksport, ABI, rozmiar rekordu, dokładny build_id,
-commit, rewizję i wersję API masek, zanim zarejestruje przechwytywanie. Zastąpienie
-hosta oficjalnym DLL lub niezgodnym wydaniem wyłącza przechwytywanie z komunikatem
-`Capture disabled: incompatible REDGraph build`. Nie zgadujemy zgodności po nazwie
-pliku lub samym numerze 0.6.0. `capture.json` zapisuje zweryfikowaną tożsamość hosta.
-To kontrola zgodności zadeklarowanego kontraktu, nie kryptograficzny podpis DLL.
+Collector checks a separate export, ABI, record size, exact build_id, commit, revision and API
+version of masks before registering capture. Replacing the official host DLL or incompatible
+release disables capture with the `Capture disabled: incompatible REDGraph build`
+message. We do not guess the compatibility by filename or 0.6.0 number itself. `capture.json`
+saves verified host identity. This checks the conformity of the declared contract, not
+cryptographic DLL signature.
 
-## Visual Studio i terminal
+## Visual Studio and terminal
 
-Otwórz `mod/CyberpunkVisionDataCollector.slnx`. Są w nim dwa projekty:
+Open `mod/CyberpunkVisionDataCollector.slnx`. There are two projects:
 
-- REDGraph.vcxproj — źródła hosta z third_party/REDGraph;
-- CyberpunkVisionDataCollector.vcxproj — kolektor, zależny od projektu REDGraph.
+- REDGraph.vcxproj — host sources from third_party/REDGraph;
+- CyberpunkVisionDataCollector.vcxproj — collector, dependent on the REDGraph project.
 
-Oba projekty delegują kompilację do jednego CMake/Ninja Multi-Config w
-`mod/build/windows-x64`. Nie generujemy dodatkowych solucji w build/.
-Pełny build solucji Debug buduje oba DLL; Release buduje oba i tworzy ZIP.
-Budowanie samego projektu REDGraph buduje hosta, a nie pełną paczkę.
-Główne wydanie budujemy przez solucję lub target/preset Release kolektora.
+Both projects delegate compilation to one CMake/Ninja Multi-Config in `mod/build/windows-x64`.
+We do not generate additional salts in build/. Full build of Debug's solution builds both
+DLLs; Release builds both and creates ZIP. Building the project itself REDGraph builds host
+rather than full package. The main edition is built by a solo or target/preset Release
+collector.
 
-Z terminala **Developer PowerShell for VS, x64**, w katalogu mod:
+From **Developer PowerShell for VS, x64** terminal, in mod directory:
 
 ```powershell
 cmake --preset windows-x64
@@ -70,12 +70,12 @@ cmake --build --preset debug
 cmake --build --preset release
 ```
 
-CMake jest wspólną konfiguracją. Targety: redgraph, CyberpunkVisionDataCollector,
-cvdc_build (oba DLL), cvdc_release (oba DLL i ZIP). CPACK korzysta z jawnych reguł
-install; nie archiwizuje dowolnej zawartości katalogu build. cvdc_release uruchamiaj
-w konfiguracji Release. Build Debug nie jest paczką do instalacji.
+CMake is a common configuration. Targets: redgraph, CyberpunkVisionDataCollector, cvdc_build
+(both DLL), cvdc_release (both DLL and ZIP). CPACK uses explicit rules install; it does not
+archive any content of the build directory. cvdc_release run in Release configuration. Build
+Debug is not a package for installation.
 
-Wyniki:
+Results:
 
 ```text
 mod/build/windows-x64/bin/
@@ -92,419 +92,408 @@ mod/build/windows-x64/bin/
                 UPSTREAM.json
 ```
 
-Symbole i biblioteki importu leżą poza drzewem Release. Narzędzia kompilacji,
-przykłady, self-test DLL, dane gry i lokalne ustawienia nie wchodzą do ZIP-a.
-CET UI upstream nie jest wymagany przez kolektor i nie jest pakowany w tym etapie;
-istniejące pliki UI i ustawienia użytkownika pozostają nietknięte.
+Symbols and import libraries lie outside the Release tree. The compilation tools, examples,
+self-test DLL, game data and local settings do not enter the ZIP. CET UI upstream is not
+required by the collector and is not packaged at this stage; existing UI files and user
+settings remain intact.
 
-## Instalacja i sprawdzenie
+## Installation and verification
 
-Wymagany jest zainstalowany RED4ext. Nie trzeba osobno instalować REDGraph:
-wymagany host znajduje się w tej samej paczce co kolektor.
+A RED4ext is required. You do not need to install REDGraph separately: the required host is
+located in the same package as the collector.
 
-Przy zamkniętej grze zainstaluj cały ZIP przez Vortex i wykonaj Deploy albo
-wypakuj jego zawartość do katalogu gry. Nie kopiuj tylko DLL kolektora.
-W procesie może działać jeden REDGraph.dll: nasza paczka zastępuje host w
-`red4ext/plugins/REDGraph/REDGraph.dll`. Jeżeli oficjalny REDGraph jest osobnym
-modem w Vortex, ustaw konflikt tego pliku na korzyść paczki kolektora. Po jej
-wyłączeniu przywróć oficjalny host dla pozostałych modów, jeżeli go potrzebują.
-Nie instaluj drugiego hosta pod zmienioną nazwą ani w drugim katalogu.
+With the closed game, install the entire ZIP via Vortex and perform the Deploy or extract its
+contents into the game directory. Do not copy only the collector's DLL. In the process, one
+REDGraph.dll can work: our package replaces the host in
+`red4ext/plugins/REDGraph/REDGraph.dll`. If the official REDGraph is a separate modem in
+Vortex, set the conflict of this file in favor of the collector's package. After turning it
+off, restore the official host for the remaining mods if they need it. Do not install the
+second host under the changed name or in the second directory.
 
-Paczka nie zawiera REDGraph.ini i nie nadpisuje istniejących ustawień. Sam host
-może zapisywać ustawienia w trakcie działania zgodnie z zachowaniem upstream.
-Zachowanie publicznego API nie zastępuje próby współpracy z innymi modami.
+The package does not contain REDGraph.ini and does not overwrite the existing settings. The
+host itself can save the settings in the course of the upstream behavior. The public API
+behavior does not replace the attempt to work with other mods.
 
-Po uruchomieniu oczekujemy:
+After launch, we expect:
 
-- log REDGraph: `CVDC host build=0.6.0+cvdc.9`, commit i `mask_api=6`;
-- log kolektora: `REDGraph build verified: 0.6.0+cvdc.9`;
-- po F8: `RGB/depth capture saved` i cztery znaczniki GPU;
-- capture.json: schemat 18, obiekt redgraph z prawidłowym commitem,
-  rewizją 6, instance_owner_api_version=1, mask_api_version=4 i runtime_identity_verified=true.
+- log REDGraph: `CVDC host build=0.6.0+cvdc.9`, commit and `mask_api=6`;
+- collector log: `REDGraph build verified: 0.6.0+cvdc.9`;
+- after F8: `RGB/depth capture saved` and four markers GPUs;
+- capture.json: 18 diagram, redgraph object with correct commit, 6 revision,
+  instance_owner_api_version=1, mask_api_version=4 and runtime_identity_verified=true.
 
-Lokalizacja danych nadal wynika z Windows LocalAppData. Instalacji gry ani danych
-użytkownika nie zmieniamy przez build. Nowego hosta trzeba sprawdzić w grze;
-kontrola eksportów i kompilacja nie potwierdzają poprawności runtime.
+The location of the data still results from Windows LocalAppData. The installation of the game
+or user data is not changed by build. New host must be checked in the game; export control and
+compilation do not confirm the correct runtime.
 
-## Aktualizowanie i utrzymanie
+## Update and maintenance
 
-Nie zmieniaj bazy upstream przy okazji innego zadania. Najpierw uzgodnij zmianę,
-porównaj nowy commit z przypiętą bazą i przenieś tylko świadomie zaakceptowane
-zmiany. Zaktualizuj snapshot, manifest, opis różnic i wersję kolektora/paczki.
-Rewizja CVDC identyfikuje wydane zmiany hosta. Zmiana układu rekordu build-info
-wymaga nowego ABI; wersja API masek wzrośnie dopiero przy rzeczywistej implementacji.
+Do not change the upstream database on the occasion of another task. First, agree on the
+change, compare the new commit with the fastened base and move only the consciously accepted
+changes. Update the snapshot, manifest, description of the differences and version of
+kolektora/paczki. The CVDC revision identifies the released changes to the host. The change of
+the build-info record layout requires a new ABI; the API version of the masks will only
+increase with actual implementation.
 
-Po aktualizacji sprawdź oba buildy, eksporty, zawartość paczki, rozpoznanie wersji
-oraz przechwycenie w grze. Przy zmianach renderera także maski/materialy i inne
-mody zależne od hosta. Nie dodajemy nowych automatycznych testów bez uzgodnienia.
-Usuwaj własne zastąpione ZIP-y i pozostałości poprzedniej ścieżki zależności;
-nie usuwaj przechwyceń użytkownika ani niezwiązanych lokalnych plików.
+After the update, check both builds, exports, package content, version recognition and
+capture in the game. When changing the renderer also masks and materials and other
+host-dependent fashions. We do not add new automated tests without agreement. Remove your own
+replaced ZIPs and remnants of the previous dependencies path; do not remove user captures
+or unrelated local files.
 
-## Weryfikacja przygotowanego układu — 8 listopada 2026
+## Verification of the prepared layout — 8 November 2026
 
-Zbudowano oba projekty w Debug i Release przez wersjonowaną solucję MSBuild.
-Po usunięciu starej pobieranej zależności ponowiono konfigurację i preset Release
-bezpośrednio z Developer PowerShell. Paczka powstała automatycznie przez CPack.
-Zawiera dokładnie dwa DLL i cztery pliki licencyjne/proweniencji; payload
-odpowiada drzewu Release, bez PDB, INI, przykładowych i testowych DLL.
+Both projects were built in Debug and Release by the versioned MSBuild. After removing the old
+downloaded dependency, the configuration and preset Release was re-established directly with
+Developer PowerShell. The package was created automatically by CPack. It contains exactly two
+DLL and four licencyjne/proweniencji files; the payload corresponds to the Release tree,
+without PDB, INI, sample and test DLL.
 
-Porównano 102 pliki snapshotu z czystym przypiętym checkoutem przed jego usunięciem.
-Różnice dotyczą wyłącznie czterech plików opisanych wyżej; dodatkowy plik to manifest.
-Załadowano DLL hosta w osobnym procesie kontrolnym i wywołano eksport build-info:
-ABI 1 zwraca prawidłowy build/commit/rewizję i mask_api=0, a nieznane ABI jest odrzucane.
-Nie uruchamiano przy tym RED4ext Main ani gry. Sprawdzono eksporty obu DLL.
+Compared 102 snapshot files with a clean button checkout before removing it. The differences
+apply only to the four files described above; an additional file is a manifest. The host DLL
+has been loaded in a separate control process and the build-info export has been called: ABI 1
+returns the correct build/commit/rewizja and mask_api=0 and the unknown ABI is discarded. The
+RED4ext Main and the game have not been started. Exports of both DLL have been verified.
 
-Kompilacja zakończyła się bez błędów. Dwa istniejące wywołania std::filesystem::u8path
-w kodzie upstream (shader_reload.cpp i readback.cpp) generują ostrzeżenia C4996/STL4021
-w C++20; nie zmieniano ich ani nie ukrywano ostrzeżeń w tym zadaniu.
-Nie dodano testów automatycznych. Nadal wymagana jest próba paczki w grze:
-rozpoznanie hosta, F8 oraz współpraca z używanymi modami.
+Two existing std::filesystem::u8path calls in the upstream code (shader_reload.cpp and
+readback.cpp) generate C4996/STL4021 warnings in C++20; they have not been changed or hidden
+warnings in this task. No automatic tests have been added. A package test in the game is still
+required: host recognition, F8 and collaboration with used mods.
 
-## Właściciele instancji — rewizja cvdc.2 / kolektor 0.6.0
+## Instance owners — review cvdc.2 / collector 0.6.0
 
-### Zaimplementowany przepływ
+### Implementing flow
 
-1. Podczas istniejącego setup/ctor proxy zapisujemy powiązanie skinned proxy →
-   komponent → encja, z własnym 64-bitowym owner_generation. Osobna dynamiczna
-   mapa nie zależy od zapełnienia 4096 slotów publicznej subskrypcji proxy.
-   Dtor usuwa wpis przed zwolnieniem proxy. Nie podnoszono limitu starej tabeli.
-2. Nowy hook appendu odczytuje właściciela bieżącego rekordu geometrii przed
-   wywołaniem oryginału. Sprawdza proxy index w rekordzie i we wpisie batch +0x50.
-   To powiązanie jednego appendu, a nie przypisanie całej partii do ostatniego proxy.
-3. Po appendzie sprawdzamy rzeczywisty przyrost licznika bufora. Zachowujemy
-   osobne zakresy dla transformacji 48 B i rozszerzonych danych 64 B, wraz z
-   klatką silnika, klatką hosta i generacją partii. Reallokacja tablicy nie
-   zmienia logicznych indeksów. Niespójny przyrost unieważnia mapowanie.
-4. Hooki DrawMesh48/64 ustawiają tylko kontekst CPU bieżącej partii.
-   DrawSingle ustawia bezpośredniego właściciela z bieżącego rekordu, bez
-   zgadywania zawartości nieistniejącej partii. Po faktycznym
-   GpuApi draw, przy niepominiętym PSO, passes.cpp udostępnia mapę właścicieli
-   przez nowy callback. Weryfikujemy liczby instancji, aktualność i generację
-   właściciela; dodajemy rzeczywisty draw.start_instance do indeksów zakresów.
-   Zmiana GPU state, shaderów i oryginalnych argumentów nie jest częścią etapu.
-5. Po flushu usuwamy dane partii; nowe użycie zerowego zakresu dostaje nową
-   generację. Dane nie przechodzą pomiędzy klatkami. Wpis częściowo nieznany
-   pozostaje nieznany — nie przypisujemy mu sąsiedniego właściciela.
+1. During the existing setup/ctor proxy we save the kinned proxy binding → component → entity,
+   with its own 64-bit owner_generation. A separate dynamic map does not depend on the filling
+   of the 4096 slots of the public proxy subscription. Dtor removes the entry before releasing
+   the proxy. The limit of the old table has not been increased.
+2. The new hook app reads the owner of the current geometry record before calling the
+   original. Checks the proxy index in the record and in the batch +0x50 entry. This is a
+   binding of one app rather than assigning the entire batch to the last proxy.
+3. After the application, we check the actual increment of the buffer counter. We maintain
+   separate ranges for the transformation of 48 B and extended data 64 B, along with the
+   engine frame, host frame and batch generation. The reallocation of the array does not
+   change logical indices. Incoherent growth invalidates mapping.
+4. Hooks DrawMesh48/64 set only the CPU context of the current batch. DrawSingle sets the
+   direct owner from the current record, without guessing the content of the non-existent
+   batch. After the actual GpuApi draw, with the omitted PSO, passes.cpp makes the owner's map
+   available through the new callback. We verify the number of instances, actuality and
+   generation of the owner; we add the actual draw. start_instance to range indices. Changing
+   GPU state, shaders and original arguments is not part of the stage.
+5. After Flush we delete the batch data; the new use of the zero range gets a new generation.
+   Data does not pass between frames. The entry is partially unknown — we do not assign it to
+   the neighbouring owner.
 
-Nowe źródła: src/core/instance_owners.cpp/.hpp oraz engine_250.hpp.
-Punkty 2.5: append 0x335544 (wywołanie 0x335324), flush 0x3353d8,
-DrawMesh48 0x335900, DrawMesh64 0x333c80, DrawSingle 0x3335d8. Zweryfikowano lokalny PE
-(TimeDateStamp 0x6ad55daf, SizeOfImage 0x581b000), dezasemblację i miejsca wywołań.
-Append ma batch w piątym argumencie stosowym; Draw48 ma pięć argumentów,
-Draw64 cztery, DrawSingle pięć, flush jeden. Hooki są zakładane dopiero po kontroli PE,
-20-bajtowych sygnatur i bezpośrednich call sites. Niezgodność lub konflikt
-hooka wyłącza tę funkcję; częściową instalację nowych hooków wycofujemy.
-engine_231.hpp zachowuje upstream; nowe stałe i sygnatury należą do engine_250.hpp.
+New sources: src/core/instance_owners.cpp/.hpp and engine_250.hppPoints 2.5: Append 0x335544
+(call 0x335324), flush 0x3353d8, DrawMesh48 0x335900, DrawMesh64 0x333c80, DrawSingle
+0x3335d8The local EP has been verified (TimeDateStamp 0x6ad55daf, SizeOfImage 0x581b000Append
+has batch in the fifth stack argument; Draw48 has five arguments, Draw64 four, DrawSingle
+Five, flush one. Hooks are only assumed after PE control, 20-byte signatures and direct call
+sites. Incompatibility or hook conflict disables this function; partial installation of new
+hooks is withdrawn. engine_231.hpp keeps upstream; new fixed and signatures belong to
+engine_250.hpp.
 
-Pozostałe zmiany hosta: mesh_proxy.cpp (lifetime właścicieli), passes.cpp
-(rzeczywiste drawy), rg_host.h/host.cpp/internal.hpp (dopisane API i lifecycle),
-render_flow.cpp (odczyt zweryfikowanego kontekstu wątku Process) i gpu_assets.cpp
-(tani odczyt licznika hosta bez kosztownego vram_stats dla każdego appendu).
-CMake dodaje nowy moduł; projekt VS REDGraph pokazuje go przez istniejący wildcard.
+Other host changes: mesh_proxy.cpp (lifetime of owners), passes.cpp (actual scratches),
+rg_host.h/host.cpp/internal.hpp (added API and lifecycle), render_flow.cpp (reading verified
+context of the Process thread) and gpu_assets.cpp (the same host counter reading without
+costly vram_stats for each app). CMake adds a new module; the VS REDGraph project shows it
+through the existing wildcard.
 
-### API i niepewność
+### API and uncertainty
 
-Dopisano na końcu rg_host trzy funkcje, bez zmiany rg_draw_info ani wcześniejszych pól:
-instance_owner_subscribe, instance_owner_window i instance_owner_status.
-Prototyp obsługuje jednego subskrybenta, z kontrolą modułu właściciela. Okno zaczyna
-się od następnej klatki hosta. Poza nim hooki nie zbierają zakresów instancji.
-Callback otrzymuje rg_owned_draw i pożyczoną tablicę rg_instance_owner ważną wyłącznie
-podczas wywołania. Adresy są kluczami chwilowego powiązania, nie trwałymi ID.
+Three features have been added at the end of rg_host, without changing the rg_draw_info or
+previous fields: instance_owner_subscribe, instance_owner_window and instance_owner_status.
+The prototype supports one subscriber, with the control of the owner module. The window starts
+with the next host frame. Besides it, hooks do not collect instances ranges. The callback
+receives rg_owned_draw and the borrowed rg_instance_owner array is valid only when calling.
+Addresses are the keys of a temporary connection, not permanent ID.
 
-Flagi rg_owned_draw.flags:
+Flags rg_owned_draw.flags:
 
-| Bit | Znaczenie |
+| Bit | Meaning |
 | ---: | --- |
-| 1 | brak rozpoznanego kontekstu partii |
-| 2 | niezgodna liczba lub zakres instancji |
-| 4 | co najmniej część właścicieli nieznana |
-| 8 | widok nieustalony; view=null w JSON |
-| 16 | dane partii z innej klatki |
-| 32 | przekroczony ochronny budżet zakresów |
-| 64 | nierozpoznana rozpiska draw indirect |
-| 128 | błąd odczytu metadanych |
-| 256 | błąd zbierania/źródła danych |
-| 512 | hooki niedostępne (status całego okna) |
+| 1 | no recognized party context |
+| 2 | non-compliant number or range of instances |
+| 4 | at least part of the owners not known |
+| 8 | Unset view; view=null in JSON |
+| 16 | batch data from another frame |
+| 32 | Overshoot of the safeguard budget of the scopes |
+| 64 | unrecognized draw indirect schedule |
+| 128 | metadata reading error |
+| 256 | data collection/source error |
+| 512 | hooki not available (status of the entire window) |
 
-view/node pochodzą z kontekstu aktualnego Process. Gdy draw pochodzi wyłącznie
-z odziedziczonego kontekstu joba, nie zgadujemy widoku: view=null i flaga 8.
-Publiczna mapa właścicieli może być kompletna dla konkretnego drawu, ale pełne
-pokrycie wszystkich ścieżek NPC nie jest deklarowane. Morph heads, distant crowd,
-nierozpoznane draw indirect pozostają niepotwierdzone. DrawSingle używa
-bezpośrednio rekordu, z kontrolą liczby instancji, klatki i generacji właściciela. Również draw
-w cieniu nie jest dowodem widoczności w RGB. mask_api_version nadal wynosi 0.
+view/node comes from the context of the current Process. When the draft comes exclusively from
+the inherited job context, we do not guess the view=null and flag 8. The public ownership map
+can be complete for a particular drag, but full coverage of all NPC paths is not declared.
+Morph heads, distant crowd, unrecognized indirect draw remain unconfirmed. DrawSingle uses the
+record directly, with the control of the number of instances, frames and generation of the
+owner. Also, the draw in the shade is not a proof of visibility in RGB. mask_api_version still
+stands at 0.
 
-Na metadane zakresów ustawiono ochronny budżet 8 MiB na aktywny wątek hosta
-oraz 8 MiB zakresów w kolektorze, z osobnym ograniczeniem liczby zapisanych drawów.
-To budżety danych CPU dla pojedynczego okna, nie maksymalna liczba NPC.
-Przekroczenie jest jawnie raportowane; wynik nie staje się wtedy kompletny.
+The range metadata is set to the protective budget of 8 MiB for the active host thread and 8
+MiB for the ranges in the collector, with a separate reduction in the number of saved
+drawings. These CPU budgets for a single window, not the maximum number of NPCs. The crossing
+is explicitly reported; the result does not then become complete.
 
-### Powiązanie z naszym przechwyceniem
+### Link to our capture
 
-F8 na wątku gry robi snapshot sesyjnych ID NPC i utrzymuje silne uchwyty encji,
-aby adres nie został w tym czasie użyty dla innej postaci. Callback renderowania
-nie dereferencjonuje encji ani komponentów. Mapuje klucze do przygotowanych ID.
-Nowo pojawiająca się encja bez ID z tego snapshotu pozostaje nieprzypisana.
-Uchwyty zwalnia ponownie wątek gry, po zamknięciu okna albo anulowaniu.
+The F8 on the game's theme does snapshot session ID NPC and keeps strong agency handles so
+that the address is not used at this time for another character. Callback rendering does not
+dereference the entity or components. Maps the keys to the prepared ID. The newly appearing
+entity without the ID from this snapshot remains unattached. The handle releases the game
+thread again, after closing the window or cancelling.
 
-Przechwycenie czeka do pierwszej pełnej klatki po F8. Callback RGB wybiera klatkę,
-a zamknięcie okna i snapshot drawów następują dopiero po potwierdzeniu fence
-oraz czterech kopii GPU. Kolektor zatrzymuje tylko dane z wybranej klatki;
-inne klatki nie są do niej dopisywane. Host frame i engine frame to różne liczniki.
-Brak drawów wybranej klatki albo niedostępne hooki są raportowane w metadanych;
-nie blokują dotychczasowego zapisu RGB/depth.
+The capture waits for the first full frame after F8. Callback RGB selects frame, and the
+closing of the window and snapshot of the drawings occurs only after confirmation of the Fence
+and four GPU copies. The collector only stops the data from the selected frame; other frames
+are not added to it. Host frame and engine frame are different counters. No drawings of the
+selected frame or inaccessible hooks are reported in metadata; they do not block the existing
+RGB/depth. record
 
-capture.json ma schemat 7 i obiekt instance_owners: status, flagi, kompletność,
-klatkę, statystyki i drawy z zakresami. Zakres zawiera absolutny first_instance,
-instance_count, owner_generation, opcjonalny publiczny proxy_handle, mesh_hash
-oraz npc_id (null, jeśli nie przypisano NPC). Adresów CPU nie zapisujemy.
-proxy_handle może być 0 mimo poprawnego owner_generation, jeśli publiczna tabela
-proxy jest pełna. unknown nie znaczy zasłonięty. visibility_evaluated=false i
-coverage_complete=false pozostają jawne. Suma liczby drawów nie jest liczbą
-widocznych NPC, a unique_npc_count obejmuje powiązane drawy również innych passów.
+capture.json has a diagram 7 and object instance_owners: status, flags, completeness, frame,
+statistics and drawings with ranges. The scope includes absolute first_instance,
+instance_count, owner_generation, optional public proxy_handle, mesh_hash and npc_id (null, if
+NPC is not assigned). CPU addresses are not saved. proxy_handle may be 0 despite the correct
+owner_generation, if the public proxy table is full. unknown does not mean obscure.
+visibility_evaluated=false and coverage_complete=false remain explicitThe sum of the number of
+draws is not the number of visible NPCs, and unique_npc_count includes associated draws
+also other streaks.
 
-Kod kolektora: game_collector.cpp/.hpp (ID i uchwyty), render_collector.cpp/.hpp
-(callback i snapshot), frame_readback.cpp/.hpp (wybór klatki i zamknięcie po GPU),
-capture.cpp (JSON/log i dokładny rozmiar metadanych przy sprawdzaniu dysku),
-plugin.cpp (zwalnianie uchwytów na wątku gry). Nie dodano klas ani osobnych narzędzi.
+Collector code: game_collector.cpp/.hpp (ID and handles), render_collector.cpp/.hpp (callback
+and snapshot), frame_readback.cpp/.hpp (frame selection and GPU closure), capture.cpp
+(JSON/log and exact metadata size when checking disk), plugin.cpp (handhold release on game
+thread). No classes or separate tools were added.
 
-### Próba w grze
+### Game Test
 
-Zainstalować cały ZIP 0.6.0, zawierający host 0.6.0+cvdc.2. Po wczytaniu gry
-sprawdzić log hosta: Instance owners: 2.5 append/flush/draw-48/draw-64/draw-single hooks attached.
-Gdy sygnatury lub wymagane hooki są niedostępne, oczekiwać jawnej informacji
-zamiast fałszywego powiązania.
+Install the entire ZIP ZIP 0.6.0, containing the host 0.6.0+cvdc.2. After loading the game
+check the log host: Instance owners: 2.5 append/flush/draw-48/draw-64/draw-single hooks
+attached. When signatures or required hooks are unavailable, expect explicit information
+instead of a false connection.
 
-W zwykłej scenie z dwoma NPC nacisnąć F8, następnie powtórzyć podczas animacji
-postaci oraz po odejściu/powrocie (streaming). Jeśli da się wybrać dwie postacie
-o podobnym wyglądzie, sprawdzić rozdzielenie różnych npc_id przy tym samym mesh_hash.
-Nie jest wymagane, żeby silnik rzeczywiście połączył je w jeden draw; jeśli tak
-zrobi, zakresy muszą mieć osobnych właścicieli i rozłączne indeksy.
+In a regular scene with two NPCs, press F8, then repeat during the animation of the character
+and after leaving/returning. If you can choose two characters with a similar appearance, check
+the separation of different npc_id at the same mesh_hash. It is not required that the engine
+actually connects them into one draw; if it does, the ranges must have separate owners and
+separate indices.
 
-W logu kolektora jest Draw-owner capture; w capture.json sprawdzić:
+In the collector log is Draw-owner capture; in capture.json check:
 
 - redgraph.build_id=0.6.0+cvdc.2, instance_owner_api_version=1, mask_api_version=0;
-- available=true, observed_host_frame zgodny z host_frame przechwycenia;
-- truncated=false i status_flags=0;
-- niezerowe npc_range_count oraz unique_npc_count, sensowne generacje i zakresy;
-- flags=0 tylko przy kompletnym powiązaniu i ustalonym widoku; unknown pozostaje
-  jawne. Zakresy muszą mieścić się w przedziale draw.start_instance do
-  draw.start_instance+instance_count.
+- available=true, observed_host_frame compatible with host_frame captures;
+- truncated=false and status_flags=0;
+- non-zero npc_range_count and unique_npc_count, meaningful generations and ranges;
+- flags=0 only with complete connection and fixed view; unknown remains explicit. The ranges
+  must be within the draw range.start_instance to draw.start_instance+instance_count.
 
-Przesłać logi hosta i kolektora oraz capture.json. Ten build nie rysuje masek
-ani ramek widoczności. Ukończona kompilacja nie potwierdza jeszcze poprawności
-powiązań w grze; nie zamykamy tego warunku samymi licznikami adresów.
+Upload host and collector logs and capture.json. This build does not draw masks or visibility
+frames. Completed compilation does not yet confirm the correct connection in the game; we do
+not close this condition with address counters alone.
 
-### Weryfikacja wydania 0.6.0
+### 0.6.0 release verification
 
-Debug i Release skompilowano przez dwuprojektową solucję. Sprawdzono eksporty
-obu DLL, rekord build-info cvdc.2, odrzucenie nieznanego ABI identyfikacji i
-zgodność sześciu plików ZIP-a z drzewem Release. Sprawdzono sygnatury i call sites
-w lokalnym EXE 2.5; nie uruchamiano natywnych hooków poza grą. Dwa ostrzeżenia
-upstream o u8path pozostały; nowe źródła kompilują się bez ostrzeżeń.
-Nie dodano testów automatycznych ani skryptów roboczych do repozytorium.
-Po potwierdzeniu nowej paczki usunięto poprzedni własny ZIP 0.5.0 i jego staging
-CPack. Instalacja gry oraz dane użytkownika pozostają nietknięte.
-Poprawność powiązań runtime wymaga opisanej wyżej próby w grze.
+Debug and Release were compiled by a two-project solution. Exports of both DLL, build-info
+record cvdc.2, rejection of unknown ABI identification and compatibility of six ZIP files with
+Release tree. Signatures and call sites in local EXE 2.5 have been tested; no native hooks
+have been run outside the game. Two upstream warnings about u8path remain; new sources compile
+without warnings. No automatic tests or work scripts have been added to the repository. After
+confirmation of the new package, the previous ZIP 0.5.0 and its CPack stagnation have been
+removed. The installation of the game and user data remain intact.
 
-## Wynik próby właścicieli instancji — 8 listopada 2026, sesja 22:20:40
+## Result of the sample of instance owners — 8 November 2026, session 22:20:40
 
-Odczytano oba logi sesji oraz przechwycenia z 22:25:13, 22:25:18 i 22:25:21
-(dwa ostatnie przesłane przez użytkownika, pierwsze wskazane w logu i metadanych).
-Host cvdc.2 przeszedł kontrolę wersji, wszystkie pięć nowych hooków zostało
-założonych, działały setup skinned oraz ctor/dtor proxy. Trzy przechwycenia
-zostały opublikowane z potwierdzeniem czterech kopii GPU i bez błędów owner API.
+Both session logs and captures were read with 22:25:13, 22:25:18 and 22:25:21 (the last
+two sent by the user, the first ones indicated in the log and metadata). Host cvdc.2 passed
+version control, all five new hooks were established, were setup skinned and ctor/dtor proxy.
+Three captures were published with confirmation of four GPU copies and without error of
+the owner API.
 
-| Czas | Klatka hosta | Drawy | Zakresy NPC | Sesyjne ID NPC |
+| Time | Frame host | Draws | NPC ranges | NPC Session ID |
 | --- | ---: | ---: | ---: | --- |
 | 22:25:13 | 86325 | 1106 | 99 | 499, 501, 511 |
 | 22:25:18 | 86742 | 1114 | 113 | 499, 501, 511 |
 | 22:25:21 | 87003 | 1139 | 101 | 499, 501, 511 |
 
-We wszystkich próbach: available=true, truncated=false, status_flags=0.
-Niezależnie sprawdzono uporządkowanie i rozłączność zakresów, ich granice
-względem start_instance/instance_count oraz sumę mapped_owner_instances.
-Nie znaleziono naruszeń. Wszystkie zakresy przypisane do NPC mają flags=0,
-view=0 i host_frame zgodny z przechwyceniem. W tej sesji odpowiadają im też
-zgodne liczniki engine_frame; nie utożsamiamy ogólnie domen obu liczników.
+In all attempts: available=true, truncated=false, status_flags=0. Irrespectively checked order
+and separation of ranges, their boundaries with respect to start_instance/instance_count and
+the sum of mapped_owner_instances. No violations were found. All ranges assigned to NPC have
+flags=0, view=0 and host_frame according to capture. In this session they also correspond
+to compatible engine_frame meters; we do not generally identify the domains of both meters.
 
-Generacje właścicieli nie zmieniają przypisanego NPC ID pomiędzy próbami.
-Siatka mesh_hash=742673908825229339 występuje dla NPC 501 i 511 z odrębnymi
-właścicielami. Dowodzi to, że przypisanie nie jest wykonywane po samym zasobie
-siatki. Zaobserwowano także wieloinstancyjne drawy rozdzielone na kilku
-właścicieli, lecz multi_npc_draw_count=0: dwóch różnych NPC w jednej partii
-nie zaobserwowano i tego szczególnego przypadku nie uznajemy za sprawdzony.
+The owner's generation does not change the assigned NPC ID between attempts. The
+mesh_hash=742673908825229339 grid is present for NPC 501 and 511 with separate owners. This
+proves that the assignment is not performed on the grid itself. Multi-instantaneous drains
+separated into several owners were also observed, but multi_npc_draw_count=0: two different
+NPCs in one batch were not observed and we do not consider this particular case to be
+verified.
 
-Liczne flags=4/5 dotyczą drawów bez znanego właściciela skinned lub bez
-obsługiwanej partii. To oczekiwany niepełny zakres tego etapu, nie dowód,
-że NPC jest zasłonięty. W drugiej przesłanej próbie 63 drawy mają view=null;
-żaden z nich nie zawiera przypisanego NPC. Wszystkie trzy znane ID pochodzą
-z drawów z ustalonym widokiem. Zliczane są różne passy renderera, w tym
-potencjalnie cienie; 3 ID nie oznaczają 3 widocznych postaci w RGB.
+Numerous flags=4/5 refer to drafts without known skinned owner or without supported batch.
+This is an expected incomplete range of this stage, not proof that the NPC is obscured. In the
+second sent sample the 63 drafts have a view=null; none of them contain assigned NPCs. All
+three known IDs come from drawings with a fixed view. Different renderer streaks, including
+potentially shadow, are counted; 3 ID does not mean 3 visible characters in RGB.
 
-Ocena: pierwszy etap mapowania ciała/ubrań skinned działa w sprawdzonej sesji
-i dostarcza rzeczywiste zakresy do następnego etapu próbnej maski jednego NPC.
-Pełne pokrycie morph heads/tłumu, mieszana partia wielu NPC, wymiana wyglądu,
-streaming/reuse oraz poprawność maski pikseli nie zostały jeszcze potwierdzone.
-coverage_complete=false i visibility_evaluated=false pozostają prawidłowe.
-Sprawdzenie objęło dane i logi użytkownika; agent nie uruchamiał gry.
-Nie zmieniano kodu, buildu ani danych przechwyceń, nie dodano testów lub skryptów.
+Rating: the first stage of body mapping/dressing skinned runs in a proven session and provides
+the actual ranges for the next NPC mask test stage. Full coverage of the morph heads and crowds, a
+mixed batch of multiple NPCs, a change of appearance, streaming/reuse and the correctness of
+the pixel mask has not yet been confirmed. coverage_complete=false and
+visibility_evaluated=false remain valid. The check included the user data and logs; the agent
+did not run the game. No code, build or intercept data was changed, no tests or scripts were
+added.
 
 
-## Próbna maska jednego NPC — kolektor 0.7.0 / cvdc.3
+## Test mask of one NPC — collector 0.7.0 / cvdc.3
 
-Zakres zatwierdzony przez użytkownika: jedna częściowa maska materiałów opaque,
-razem z obiema parami RGB/depth tej samej klatki, pominięcia jawnie w JSON.
-Nowy kontrakt mask_api_version=1 jest dopisany na końcu rg_host, bez przesuwania
-istniejących pól. Build ID: 0.6.0+cvdc.3; baza upstream i SDK bez zmian.
+User-approved range: one partial mask of opaque materials, together with both pairs RGB/depth
+with the same frame, omissions explicitly in JSON. New contract mask_api_version=1 is added at
+the end of rg_host, without moving existing fields. Build ID: 0.6.0+cvdc.3; upstream and SDK
+database unchanged.
 
-### Pliki i przebieg
+### Files and Passage
 
-- `src/core/instance_mask.cpp/.hpp` w źródłach REDGraph: audytowane listy shaderów,
-  własne zasoby R32_UINT/D32_FLOAT, replay i przywracanie stanu, pominięcia.
-- `pso_patch.cpp`: przekazanie deskryptora PSO; głęboka kopia VS/layout/root signature
-  jedynie dla dopuszczonych stanów. Klon powstaje dopiero dla wybranego NPC.
-- `passes.cpp`, `instance_owners.cpp`: rzeczywisty kontekst draw i istniejące,
-  zweryfikowane zakresy instancji. Wyłącznie RenderElements, view 0, pewny owner,
-  zwykłe draw indexed. Cienie i MarkTransparentReflection nie tworzą maski.
-- `host.cpp`, `include/rg_host.h`: enable/arm/begin/seal/snapshot/cancel i dopisane ABI.
-- Kolektor `game_collector.cpp`: wybór NPC według środka projekcji reference bounds.
-  Bounds służą jedynie wyborowi. Wybór może trafić w osobę zasłoniętą — wtedy maska
-  powinna być pusta. Encje są przypięte silnymi uchwytami istniejącego przechwycenia.
-- `frame_readback.cpp`: clear po StartRender, replay przed natywnym capture,
-  seal obok RGB/depth przed upscalingiem; dwa dodatkowe readbacki i sześć markerów.
-- `capture.cpp`: `npc_mask.dds`, obiekt `npc_mask`, atomowy zapis i lista sprzątania.
-- Wspólny CMake: kompilacja wbudowanego PS przez DXC na etapie budowania hosta.
-  Żaden kompilator ani shader gry nie jest dystrybuowany.
+- `src/core/instance_mask.cpp/.hpp` sources in REDGraph: audited Shader Lists, own resources
+  R32_UINT/D32_FLOAT, replay and state restoration, omissions.
+- `pso_patch.cpp`: transfer of the PSO descriptor; deep copy of VS/layout/root signature only
+  for allowed states. The clone is only created for the selected NPC.
+- `passes.cpp`, `instance_owners.cpp`: actual drawing context and existing, verified instances
+  ranges. Only RenderElements, view 0, sure owner, ordinary wood indexed. Shadows and
+  MarkTransparentReflection do not create a mask.
+- `host.cpp`, `include/rg_host.h`: enable/arm/begin/seal/snapshot/cancel and added ABI.
+- Collector `game_collector.cpp`: selection of NPC according to the center of the projection
+  reference bounces. Bounds serve only the choice. The choice can hit a veiled person — then
+  the mask should be empty. The entries are attached with strong handles of existing
+  capture.
+- `frame_readback.cpp`: clear after StartRender, replay before native capture, seal next to
+  RGB/depth before upscaling; two additional readbacks and six markers.
+- `capture.cpp`: `npc_mask.dds`, `npc_mask` object, atomic recording and cleaning list.
+- Common CMake: compilation of built-in PS by DXC at host build stage. No compiler or
+  gameshader is distributed.
 
-Zasoby maski są oddzielone od celów gry. Powtarzamy oryginalne drawy wybranego
-NPC z ich VS, animacją, VB/IB, root arguments, viewportem i scissorem. Zmieniamy
-wyłącznie PSO i OM targets; oba wracają do poprzednich wartości po każdym draw.
-Śledzimy OMSetRenderTargets, RSSetViewports, Reset, ClearState i zakresy GPU query.
-Nieznane cele, inny viewport niż pełna natywna rozdzielczość lub aktywne query
-powodują jawne pominięcie. Pierwszy nierozpoznany draw nigdy nie zgaduje stanu.
+We repeat the original NPC reels with their VS, animation, VB/IB, root arguments, viewport and
+scissor. We only change PSO and OM targets; both return to the previous values after each
+draw. We follow OMSetRenderTargets, RSSetViewports, Reset, ClearState and GPU query ranges.
+Unknown targets, different viewport than full native resolution or active query cause explicit
+omission. The first unrecognized draw never guess the state.
 
-Bufor etykiet jest czyszczony do 0, a reversed-Z NPC do 0, w osobnym node po
-StartRender, przed grupami sceny. Rozdzielczość pochodzi z cb12 row 27 i musi
-zgadzać się z rzeczywistym natywnym depth przy seal. Inny frame/rozmiar/błąd zasobów
-odrzuca całe przechwycenie. Brak celu lub obsługiwanych drawów może dać pustą maskę,
-ale JSON rozróżnia te przypadki. Drawy nagrywane zbyt późno są jawnie pomijane.
+The label buffer is cleaned to 0, a reverse-Z NPC to 0, in a separate node after StartRender,
+before groups of scenes. Resolution comes from cb12 row 27 and must agree with the actual
+native depths at the seal. frame/rozmiar/bA row of resources rejects the entire capture.
+No target or supported drawings can give an empty mask, but JSON distinguishes these cases.
+explicitly Skipped.
 
-Po fence i wszystkich sześciu markerach worker porównuje własny depth NPC z
-`pre_dlss/depth.dds` piksel w piksel. Zachowuje etykietę 1 tylko dla dodatnich,
-skończonych wartości w (0,1] spełniających
-`abs(npc_depth-scene_depth) <= max(4*ULP(scene_depth), 1e-8)`.
-To początkowa tolerancja numeryczna wymagająca walidacji krawędzi; nie jest
-wcześniejszym diagnostycznym progiem 1% i nie wyznacza odległości w metrach.
+After Fence and all six worker markers, the worker compares its NPC depths to
+`pre_dlss/depth.dds` pixel in pixel. It retains the 1 label only for positive, finite values
+in (0,1] meeting `abs(npc_depth-scene_depth) <= max(4*ULP(scene_depth), 1e-8)`. This is the
+initial numerical tolerance requiring edge validation; it is not the earlier diagnostic
+threshold of 1% and does not set distances in meters.
 
-### Materiały i ograniczenia
+### Materials and restrictions
 
-Przeanalizowano offline DXC -dumpbin wszystkie 91 PS i 69 VS z RenderElements
-w dostarczonym graph-003, w obu lokalnych cache gry 2.5. 31 PS bez discard/demote,
-SV_Depth, SV_Coverage, SV_StencilRef ani zapisów UAV dopuszczono; 60 odrzucono.
-69 VS sprawdzono pod kątem zapisów UAV. Zachowujemy wyłącznie identyfikatory HASH,
-bez skopiowanego bytecode gry. Nowe/modowane/nierozpoznane hashe pozostają pominięte.
-Brak PS jest dopuszczony jako depth-only bez wycinania pikseli, o ile VS i stan
-spełniają pozostałe warunki. PSO wymaga m.in. braku blendingu/alpha-to-coverage,
-MSAA, depth bias, testu stencil ograniczającego pokrycie, tessellation i GS.
+Analyzed offline DXC -dumpbin all 91 PS and 69 VS of RenderElements in the provided graph-003,
+in both local cache game 2.5. 31 PS without discard/demote, SV_Depth, SV_Coverage,
+SV_StencilRef neither the UAV records were allowed; 60 Refused. 69 VS has been checked for UAV
+records. We keep only HASH IDs, without copied bytecode game. Nowe/modowane/nierozpoznane
+hashe remains omitted. No PS is allowed as trodh-only without cutting pixels, as long as VS
+and condition meet the other conditions. PSO requires, among others, no
+blendingu/alpha-to-coverage, MSAA, depth bias, stencil test limiting coverage, tessellation
+and GS.
 
-Metadane pominięć: draw_id, mesh_hash, ps_hash, vs_hash, instances, reason i
-material_name=null. Nie znamy nazwy template ani slotu materiału i nie zgadujemy.
-Przyczyny odróżniają m.in. shader alpha/depth, nieznany shader, stan PSO,
-niepewny owner, nieśledzone cele/viewport, query, spóźnione nagrywanie i błąd PSO.
+Skipping metadata: draw_id, mesh_hash, ps_hash, vs_hash, instances, reason and
+material_name=null. We do not know the name of the template or material slot and we do not
+guess. The reasons distinguish, among others, the alpha/depth, unknown shader, PSO state,
+uncertain owner, untraceable cele/viewport, queer, late recording and PSO error.
 
-Morfowane głowy, crowd i właściciele spoza obecnego mapowania nie są pokryci.
-Hair, alpha-test, dissolve oraz przezroczystość nie są odtwarzane.
-`coverage_complete=false` i `ground_truth_validated=false` pozostają obowiązkowe.
-Brak pominięć na liście nie jest dowodem pełnej sylwetki. Nie jest to jeszcze
-filtr wszystkich NPC ani maska w rozdzielczości po DLSS. Maska dotyczy pre_dlss;
-obie pary obrazów nadal pochodzą z tego samego host frame.
+Morphed heads, crowds and owners outside the current mapping are not covered. Hair,
+alpha-test, dissolve and transparency are not played. `coverage_complete=false` and
+`ground_truth_validated=false` remain mandatory. No omissions on the list are not proof of
+full body shape. This is not yet a filter for all NPCs or a mask in resolution after DLSS. The
+mask is for pre_dlss; both pairs of images still come from the same host frame.
 
-Limity prototypu: 64 MiB kopii deskryptorów, 4096 klonów PSO, 32768 wpisów
-identyfikacji, 4096 rekordów pominięć (overflow jawny), 128 MiB własnych tekstur
-oraz wspólny limit sześciu readbacków 512 MiB. Nie zmieniamy limitów upstream.
-Pierwsze użycie PSO może chwilowo przyciąć grę podczas kompilacji klonu.
+Prototype limits: 64 MiB copy descriptors, 4096 clones PSO, 32768 identification entries, 4096
+record omissions (overflow explicit), 128 MiB own texture and common limit of six readbacks
+512 MiB. We do not change the limit of the upstream. The first use of the PSO can temporarily
+cut the game while compiling the clone.
 
-### Instalacja i próba w grze
+### Installation and test in the game
 
-Przy wyłączonej grze zainstaluj cały ZIP 0.7.0 z obu DLL. W Vortex rozstrzygnij
-konflikt REDGraph na korzyść tej paczki. Nie mieszaj hosta cvdc.2 z kolektorem 0.7.0.
+With the game disabled, install the entire ZIP 0.7.0 from both DLLs. In Vortex, settle the
+REDGraph conflict in favor of this package. Do not mix host cvdc.2 with collector 0.7.0.
 
-1. Ustaw jednego NPC blisko środka kadru, wciśnij F8. Sprawdź, że RGB/depth nadal
-   się zapisują oraz że jest `npc_mask.dds` obok `capture.json`.
-2. Porównaj maskę z `pre_dlss/rgb.dds`, następnie częściowo zasłoń tego NPC
-   ścianą/obiektem i wykonaj nowe F8. W obszarze przeszkody maska ma być 0.
-3. Zrób próbę podczas ruchu NPC/kamery. DLSS, motion blur i FG mogą zostać włączone.
+1. Set one NPC close to the center of the frame, press F8. Check that RGB/depth are still
+   enrolling and that it is `npc_mask.dds` next to `capture.json`.
+2. Compare the mask with `pre_dlss/rgb.dds`, then partially obscure this NPC with a
+   wall/object and make a new F8. In the area of the mask obstacle is to be 0.
+3. Test while moving NPC/kamery. DLSS, motion blur and FG can be switched on.
 
-Maska jest DDS R32_UINT: 0=tło, 1=NPC; npc_id w JSON to sesyjny identyfikator
-wybranego NPC. W przeglądarce tekstur wybierz kanał R jako integer z zakresem 0–1;
-normalizacja względem pełnego zakresu uint32 może pokazać niemal czarny obraz.
-Nie dopisujemy maski po DLSS przez zgadywane skalowanie.
+The mask is DDS R32_UINT: 0=background, 1=NPC; npc_id in JSON is the session identifier of the
+selected NPC. In the texture viewer, select the R channel as an integer with the range of 0–1;
+normalization with respect to the full range of uint32 can show almost black image. We do not
+match masks after DLSS by guessed scaling.
 
-W JSON sprawdź npc_mask: status, npc_id, replayed_ranges, skipped_ranges,
-candidate_pixels, visible_pixels, depth_disagreement_pixels i omissions.
-Log kolektora zawiera jedną linię podsumowania `NPC mask:`; brak plików oznacza
-potrzebę sprawdzenia błędu całego przechwycenia w tym logu.
+In JSON, check npc_mask: status, npc_id, replayed_ranges, skipped_ranges, candidate_pixels,
+visible_pixels, depth_disagreement_pixels and omissions. Collector log contains one `NPC
+mask:` summary line; no files means you need to check the error of the entire capture in
+this log.
 
-### Weryfikacja tego wydania
+### Verification of this issue
 
-Build solucji Release i Debug przeszedł. Sprawdzono tożsamość gotowego DLL
-0.6.0+cvdc.3 przez eksport build-info (w tym odrzucanie obcych ABI) oraz CRC i
-zgodność wszystkich sześciu plików ZIP-a z drzewem Release. Host API poprawnie
-pozostaje niedostępne poza RED4ext Load; replay nie został wykonany poza grą.
-Usunięto ZIP 0.6.0 i tymczasowe pliki audytu shaderów. Nie przeprowadzono próby w grze;
-zgodność pikseli, pełne zachowanie przy modowanych materiałach i krawędzie
-zasłonięć pozostają do sprawdzenia przez użytkownika.
+Release and Debug's music build passed. The identity of the ready-to-use DLL was verified
+0.6.0+cvdc.3 by export build-info (including rejection of ABI aliens) and CRC and
+compatibility of all six ZIP files with Release tree. Host API correctly remains unavailable
+outside RED4ext Load; play was not performed outside the game. Removed ZIP 0.6.0 and temporary
+Shader audit files. No attempt was made in the game; pixel compatibility, full behavior with
+the modified materials and edges of the curtains remain to be checked by the user.
 
 
-## Synchronizacja GPU i maska po DLSS — 0.8.0 / cvdc.4
+## Synchronization of GPU and mask after DLSS — 0.8.0 / cvdc.4
 
-Zastępuje mechanizm zamykania i ścieżki zapisu maski opisane dla 0.7.0 powyżej.
-Próba użytkownika z 8 listopada 23:45:19 zawierała jedynie 15 dodatnich pikseli,
-2 odtworzone zakresy, 19 pominięć po CPU seal i 7 pominięć shaderów alpha/depth.
-Przedwczesne odcinanie drawów według czasu CPU było błędem kolektora.
+Replaces the closing mechanism and the recording path of the masks described for 0.7.0 above.
+User test with 8 November 23:45:19 included only 15 positive pixels, 2 recreated ranges, 19
+omissions after CPU seal and 7 omissions of alpha/depth. pre-cuts according to CPU time was a
+collector error.
 
-### Kolejność wykonania
+### Order of implementation
 
-`graph_probe.cpp` korzysta z istniejącego, zweryfikowanego widoku grafu silnika.
-Na wejściu do wykonywania docelowej klatki sprawdza jej krawędzie **typu 1**:
-łańcuch submission list. Typ 0 to zależności zadań CPU; nie jest używany jako
-porządek GPU, a sumowanie obu typów nie tworzy poprawnego DAG.
+`graph_probe.cpp` uses an existing, verified engine graph view. At the input to execute the
+target frame checks its **type 1** edges: submission list string. The 0 type is a CPU task
+dependencies; it is not used as a GPU order, and the summation of both types does not create
+the correct DAG.
 
-Wymagane są unikalne node CVDC_BeginNpcMask oraz CVDC_PostUpscalingCapture,
-w różnych grupach tego samego łańcucha. Przyjmowane są wyłącznie konkretne,
-niepowtarzające się obiekty RenderElements w grupach pomiędzy nimi, view 0.
-Nie zgadujemy kolejności z indeksów w tablicy ani nazw samych klas. Brak ścieżki,
-rozgałęzienie/nieprawidłowe uchwyty/cykl badanego łańcucha odrzuca przechwycenie.
-Forward_NoTXAA, znajdujące się po punkcie capture, nie jest częścią maski.
+Unique CVDC_BeginNpcMask and CVDC_PostUpscalingCapture nodes are required in different groups
+of the same chain. Only specific, non-repeatable RenderElements objects are accepted in groups
+between them, the view 0. We do not guess the order from the indexes in the array or the
+classes themselves. No path, branching/incorrect uchwyty/cykl of the studied chain rejects the
+capture. Forward_NoTXAA, located after the capture point, is not part of the mask.
 
-`instance_mask.cpp` tworzy zasoby podczas arm, przed rozpoczęciem przyszłego
-pełnego grafu. Jeśli alokacja przekroczy granicę klatki, zwraca przez snapshot
-nowy docelowy frame; kolektor przyjmuje go jako dolną granicę capture/owners.
-Clear jest nagrywany po StartRender, a odczyt maski razem z RGB/upscaled depth
-po ApplyTXAA w TXAA_Blurs. Graf ustala kolejność wykonania tych list na GPU.
-Draw przed copy w łańcuchu jest dozwolony także wtedy, gdy CPU nagrał go po
-callbacku copy. Nie ma już odrzucania `draw_recorded_after_mask_seal`.
+`instance_mask.cpp` creates resources during the arm, before the future full graph starts. If
+the allocation crosses the frame boundary, it returns a new target frame by snapshot; the
+collector accepts it as the lower limit of capture/owners. Clear is recorded after
+StartRender, and reads the mask together with RGB/upscaled kreph after ApplyTXAA in
+TXAA_Blurs. Graf sets the order of execution of these lists on the GPU. Draw before the copy
+in the chain is also allowed when the CPU recorded it after callback copy. There is no longer
+a rejection of `draw_recorded_after_mask_seal`.
 
-Snapshot wykonuje bariery RT/DS -> COPY_SOURCE, dwie kopie i przywrócenie stanów.
-Każdy etap maski wymaga listy DIRECT. Po zakończeniu fence N+1 i sześciu markerów
-kolektor sprawdza frame, podpis grafu, clear/copy i dopiero wtedy pobiera metadane,
-porównuje głębię i publikuje katalog. Niezgodność odrzuca całość.
+Snapshot executes RT/DS -> COPY_SOURCE barriers, two copies and restores states. Each stage of
+the mask requires a DIRECT list. After completing the N+1 Fence and six collector markers, the
+collector checks frame, graph signature, clear/copy and only then retrieves metadata, compare
+depth, and publishes the directory.
 
-Hook ExecuteParallel jest wspólny dla diagnostyki grafu i walidacji maski;
-`prof.cpp` nie zakłada drugiego hooka na ten sam adres. Nie wymaga to włączenia
-dumpów/censusu ani REDGraph.ini. Włączenie samej maski nie generuje dumpów.
+Hook ExecuteParallel is common for graph diagnostic and mask validation; `prof.cpp` does not
+assume a second hook to the same address. This does not require the inclusion of dumps/census
+or REDGraph.ini. The inclusion of the mask itself does not generate dumps.
 
-Pliki objęte integracją: istniejące instance_mask.cpp/.hpp, graph_probe.cpp,
-prof.cpp, host.cpp, rg_host.h oraz kolektor frame_readback, render_collector,
-capture i plugin. Nie dodano kolejnego modułu/projektu, bibliotek ani test suite.
-Host 0.6.0+cvdc.4 ma **mask API 2** (rozszerzony rg_mask_info); stare pola
-rg_host i upstream API v1 zachowują swoje offsety. Kolektor i host nadal muszą
-pochodzić z jednej paczki; baza upstream oraz SDK pozostają przypięte bez zmian.
+Files included in integration: existing instance_mask.cpp/.hpp, graph_probe.cpp, prof.cpp,
+host.cpp, rg_host.h and collector frame_readback, render_collector, capture and plugin. No
+further module/project, libraries or suite test has been added. Host 0.6.0+cvdc.4 has **2 API
+mask** (extended rg_mask_info); old fields rg_host and upstream API v1 retain their offsets.
+Collector and host still have to come from one package; upstream and SDK base remain attached
+unchanged.
 
-### Dwie maski i kontrola głębi
+### Two masks and depth control
 
-Bieżący wynik zapisuje:
+The current result saves:
 
 ```
 pre_dlss/rgb.dds
@@ -516,381 +505,360 @@ post_dlss/npc_mask.dds
 capture.json
 ```
 
-Obie maski to R32_UINT (0=tło, 1=wybrany NPC). Nie powstaje już maska w korzeniu
-nowego przechwycenia. Starsze dane użytkownika pozostają nietknięte; cleanup
-przerwanych zapisów rozpoznaje obie wersje układu. Maski wchodzą do atomowego
-zapisu i obliczenia wymaganego miejsca razem z resztą danych.
-
-Natywna maska porównuje rzeczywistą głębię odtworzonej geometrii z zapisaną
-natywną głębią sceny. Maska wyjściowa pobiera etykietę punktowo:
-`src = floor(integer_output_pixel * native_size/output_size)` z clamp do obrazu.
-Dodatnią etykietę zachowuje wyłącznie przy zgodności głębi natywnej próbki
-z przechwyconą głębią wyjściową. Dla obu porównań obowiązuje początkowa tolerancja
-`max(4*ULP(reference_depth),1e-8)`, skończone dodatnie depth <=1. Etykiety nigdy
-nie są interpolowane; nie wypełniamy niezgodnych/niepewnych krawędzi.
-
-To odwzorowanie sprawdzono na plikach użytkownika z 23:45:19: 100% dodatnich,
-skończonych pikseli post depth zgadzało się z mapowaniem punktowym w tej tolerancji.
-Mapowanie według środków pikseli dawało ok. 57%. Przeanalizowano offline shader
-InitUpscaledDepth PS e26a1b0e887a05b9d4e4ca2d831bf2f6: gałąź point-load stosuje
-właśnie całkowity piksel wyjściowy i floor po skalowaniu. Shader ma też wariant
-filtrowany; nie zakładamy jego zgodności, dodatnie piksele z niezgodną głębią
-są odrzucane, a liczby porównań i zgodności trafiają do JSON/logu.
-
-Nie jest to dokładna segmentacja temporalnej rekonstrukcji DLSS. Nie odtwarzamy
-jej historii ani nie obiecujemy identycznego pokrycia na krawędziach.
-`exact_dlss_segmentation=false`, `coverage_complete=false` i
-`ground_truth_validated=false` pozostają jawne. Zakres materiałów opaque,
-pominięcia alpha/dissolve, brak pełnego morph/crowd i jedna osoba pozostają bez zmian.
-
-JSON schema 9: npc_mask.path wskazuje post_dlss/npc_mask.dds; native_mask opisuje
-oryginał, post_dlss_mask podaje mapowanie i depth_compared/matched_pixels.
-Synchronizacja zawiera graph_signature, graph_validated, allowed_nodes,
-clear_recorded i copy_recorded. Pominięcia mają osobną przyczynę
-`pass_outside_gpu_snapshot_interval`, zamiast mieszać je z czasem CPU seal.
-
-### Próba użytkownika
-
-Zainstalować całą paczkę 0.8.0 z oboma DLL, przy wyłączonej grze. Po F8 sprawdzić
-maskę w każdym podkatalogu razem z odpowiadającym mu RGB. Kanał R, integer, zakres
-0–1. Wykonać widocznego NPC w środku kadru, częściowe zasłonięcie i ruch.
-Pominięte włosy/alpha nie będą pełną sylwetką. W logu NPC mask oczekujemy
-native_visible/post_visible i zgodności depth; przy braku plików — konkretnego
-błędu capture, a nie niezauważonej podmiany klatki.
-
-Weryfikacja obejmuje build i analizę zapisanych danych; nowy przebieg w grze
-wymaga próby użytkownika. Nie przedstawiamy analizy starszego depth jako testu
-nowego kodu replay na GPU.
-
-Wydanie 0.8.0: kompilacje solucji Release i Debug zakończyły się powodzeniem.
-Sprawdzono eksport build-info gotowego DLL (cvdc.4 / mask API 2, nieznane ABI
-odrzucane) oraz CRC i zgodność wszystkich sześciu plików ZIP-a z Release.
-Występują dwa wcześniejsze ostrzeżenia upstream o filesystem::u8path.
-Usunięto stary ZIP 0.7.0; pliki audytu shadera nie pozostały w repozytorium.
-Nie wykonano próby nowego buildu w grze.
-
-
-## Oryginalne shadery i depth-only — 0.9.0 / cvdc.5
-
-Zatwierdzony etap zastępuje stały PS oraz kolorowy bufor etykiet wcześniejszej
-maski. Nadal dotyczy jednego wybranego NPC; nie wprowadza jeszcze reguły pokrycia
-materiałów półprzezroczystych ani nowego mapowania właścicieli morph/crowd.
-
-### Przebieg i bezpieczeństwo
-
-Klon PSO zachowuje bytecode oryginalnego VS i PS, root signature, parametry,
-tekstury i wejścia geometrii. NumRenderTargets=0; jedynym wyjściem jest własny
-D32_FLOAT DSV. Oryginalny discard odrzuca fragment, a SV_Depth zachowuje obliczoną
-przez materiał głębię. Bez PS nadal działa geometryczny depth-only. Własny DSV
-ma reversed-Z clear 0 i zapis najbliższej głębi; kontrolę zasłonięcia względem
-sceny wykonujemy po odczycie. Przywracamy PSO i wszystkie oryginalne OM targets
-po draw. Nie dotykamy deskryptorów tekstur, root arguments ani buforów gry.
-
-Audyt objął hashe wcześniejszego censusu i pominięć z trzech najnowszych capture.
-Dopuszczono 87 PS: 52 zawierające discard i 8 z wyjściem shader depth (kategorie
-mogą się pokrywać), oraz 76 VS bez zapisów do zasobów. Pięć PS z zapisami do UAV
-pozostaje niedopuszczonych. Sprawdzono również shader flags; dopuszczone PS nie
-wymuszają ForceEarlyDepthStencil. Listy są zamknięte; nieznane shadery nie są
-uznawane automatycznie za bezpieczne. Brak celów koloru nie blokuje zapisów UAV.
-Nie usuwamy instrukcji z oryginalnych shaderów i nie zgadujemy wartości tekstur.
-
-Dwa obserwowane shadery włosów renderstage_hair_alpha_accum wykonują atomowe
-zapisy do u1 i korzystają z ich wyników. Ich ponowne wykonanie mogłoby zmienić
-bufory gry, dlatego pozostają pominięte. Późniejsze, zweryfikowane shadery
-hair_gbuffer_velbuff_solid mogą być odtwarzane z oryginalnymi wejściami. Nie jest
-to obietnica pełnego pokrycia półprzezroczystych końcówek włosów. Shadery
-hair_basecolor_blend przechodzą dodatkowo bramkę blendingu, która nadal odrzuca
-materiały półprzezroczyste. Pozostałe bramki geometrii, stencil, rasteryzacji,
-viewportu, ownerów, aktywnych query i porządku submission pozostają.
-
-Kopie VS/PS są współdzielone między deskryptorami PSO. Klucz uwzględnia HASH,
-checksum kontenera i rozmiar; łącznie z deskryptorami obowiązuje dotychczasowy
-limit 64 MiB. Zapobiega to powielaniu dużego PS dla każdej permutacji stanu.
-Nie pakujemy bytecode gry ani kompilatora uruchamianego w grze.
-
-### Odczyt i metadane
-
-Odczyt GPU obejmuje teraz pięć obrazów: dwie pary RGB/depth oraz własny depth NPC.
-Wszystkie pięć markerów i fence N+1 są obowiązkowe. Odczyt NPC depth nadal jest
-po upscalingu, w tej samej klatce i na liście pary post_dlss. Przechodzimy tylko
-DS -> COPY_SOURCE -> DS. Usunięto własny R32_UINT render target, RTV heap,
-jego clear, readback i bariery, stały PS oraz generowanie go przez CMake.
-DXC pozostaje potrzebny przy budowaniu istniejącej nakładki diagnostycznej.
-
-Na workerze dodatnie, skończone wartości własnego depth w (0,1] tworzą kandydatów.
-Po zgodności z native scene depth otrzymują etykietę 1; reszta ma 0. Dalsze
-odwzorowanie po DLSS zachowuje istniejące punktowe mapowanie i kontrolę depth.
-Ścieżki obu masek pozostają pre_dlss/npc_mask.dds i post_dlss/npc_mask.dds, R32_UINT.
-Wycinanie maski w CPU i zapis są objęte dotychczasowym atomowym przechwyceniem.
-
-JSON schema 10 zapisuje method=original_vs_ps_depth_only, original_ps_unmodified,
-color_targets_bound=0 oraz liczniki original_ps_ranges, no_ps_ranges,
-discard_ranges i shader_depth_ranges. Ostatnie dwa oznaczają zakresy drawów
-z odpowiednimi cechami shadera, nie liczbę faktycznie odrzuconych pikseli.
-Przyczyny pominięć odróżniają nieznany shader, zapisy UAV, wczesną głębię,
-blending i pozostałe ograniczenia stanu. Dla masek nadal coverage_complete=false,
-ground_truth_validated=false i exact_dlss_segmentation=false.
-
-Mask API 3 zmienia rg_mask_info: usuwa labels, dodaje liczniki przebiegów.
-Tabela rg_host zachowuje dotychczasowe offsety i sygnatury funkcji; rozmiar
-mask_info i build-info zabezpieczają przed mieszaniem różnych wydań.
-Baza upstream i RED4ext SDK bez zmian; jedna paczka 0.9.0 z oboma DLL.
-
-### Weryfikacja i próba w grze
-
-Przeprowadzono jednorazowy offscreen przebieg D3D12 na WARP. PS wypisywał kolor
-oraz SV_Depth=0.25, geometria miała depth=0.75, a lewa połowa 4x4 była odrzucana
-przez discard. Bez jakiegokolwiek RTV pipeline został utworzony i wykonany:
-8 pikseli pozostało clear=0, 8 miało dokładnie shader depth=0.25 po readbacku.
-To potwierdza mechanizm depth-only/PS/wycinania, nie działanie shadera gry na NVIDIA.
-Nie dodano utrzymywanego test suite; pliki jednorazowej próby są usuwane po pracy.
-
-W grze należy zainstalować pełny ZIP, ustawić NPC z widocznymi włosami i ubraniem,
-wykonać F8 oraz częściowe zasłonięcie i ruch. Porównać obie maski z odpowiadającym
-RGB; w JSON oczekujemy dodatnich discard_ranges i, przy włosach, shader_depth_ranges.
-Pozostają możliwe jawne pominięcia blendingu/UAV/nieznanych shaderów i geometrii.
-Nie przeprowadzono jeszcze tej próby w grze.
-
-Wydanie 0.9.0: solucja Release i Debug skompilowana poprawnie; wykonano powyższą
-próbę WARP oraz sprawdzono build-info cvdc.5 / mask API 3 (inne ABI odrzucane).
-CRC ZIP-a i zgodność sześciu plików z Release są prawidłowe. Pozostały dwa
-wcześniejsze ostrzeżenia upstream filesystem::u8path. Usunięto stary ZIP 0.8.0,
-stare instance_mask.hlsl/instance_mask_shader.hpp oraz katalog jednorazowej próby.
-Nie dodano testów do repozytorium i nie wykonano próby nowego moda w grze.
-
-
-## Maski wszystkich kandydatów — 0.10.0 / cvdc.6
-
-Zastępuje wybór jednego NPC z poprzednich wydań. SelectMaskCandidates w
-kolektorze zatrzymuje wszystkich potencjalnie znajdujących się w kadrze oraz
-niepewnych (brak kamery/mesha/bounds). Odrzuca tylko przypadki z kompletem
-sprawdzonych reference bounds poza kadrem. Wybór używa obserwacji przy arm,
-nie stanowi jeszcze dokładnej animowanej geometrii zsynchronizowanej z obrazem.
-Sesyjne ID są sortowane i otrzymują etykiety 1..N. Strong handles oraz mapa
-właścicieli pozostają przypięte do jednego przechwycenia.
-
-### Warstwy i łączenie na GPU
-
-instance_mask.cpp tworzy R32_TYPELESS Texture2DArray, osobny D32_FLOAT DSV
-na osobę. Oryginalne draw ranges trafiają do warstwy właściciela. Niepewni
-właściciele/niepoprawne zakresy są pomijani; nieznani właściciele innych zakresów
-tego samego batcha nie unieważniają prawidłowo zidentyfikowanego zakresu NPC.
-Root arguments, oryginalne VS/PS, discard i SV_Depth pozostają zachowane.
-
-Po upscalingu shader compute porównuje każdą warstwę z natywną głębią sceny.
-Dokładnie jeden zgodny właściciel daje label=warstwa+1, brak zgodnego daje 0.
-Kilku zgodnych w tolerancji daje UINT_MAX, który worker zamienia na 0 i zlicza
-jako niejednoznaczność. Nie wybieramy arbitralnie jednego z nakładających się ID.
-Tolerancja pozostaje max(4 ULP(scene),1e-8), skończone depth w (0,1].
-
-Natywny depth jest kopiowany do prywatnego zasobu GPU przy odczycie pary pre,
-z tego samego źródła w COPY_SOURCE. Kopia przechodzi do NON_PIXEL_SHADER_RESOURCE
-i jest referencją resolve po DLSS. Późniejsza zmiana lub aliasowanie źródła nie
-wpływa na porównanie. Nie rozszerzamy życia oryginalnego depth do post. GPU resolve
-ma własny root signature, compute PSO i shader-visible heap. Callback zwraca
-RG_PASS_TOUCHED_STATE, więc host przywraca stan gry; dotyczy także błędów.
-Warstwy wracają do DEPTH_WRITE przed zakończeniem resolve, a wynikowa maska
-przechodzi UAV -> COPY_SOURCE. Pozostaje pięć readbacków: cztery obrazy oraz
-jedna scalona maska. Pełnych warstw per NPC nie kopiujemy na CPU.
-
-Utrzymano certyfikat submission typu 1, clear przed rysowaniami i resolve/copy
-po nich, te same frame/view oraz pięć markerów i fence N+1. Późniejsza kolejność
-CPU nadal nie odrzuca drawów należących do wcześniejszych list GPU.
-Shader-visible heap i zasoby są zwalniane przez retire, również po anulowaniu.
-
-Limit payloadu własnych tekstur wynosi teraz 256 MiB (warstwy + etykiety + kopia natywnej głębi), aby
-obsłużyć wiele osób przy natywnej rozdzielczości aktualnego profilu. To budżet
-PoC, nie maksymalna liczba NPC w grze. Dodatkowo obowiązuje limit liczby slice
-D3D12_REQ_TEXTURE2D_ARRAY_AXIS_DIMENSION. Brak miejsca odrzuca całość z logiem
-liczby celów/kodu błędu; nigdy nie obcina listy. Pozostają limity deskryptorów,
-PSO i readbacku poprzednich etapów. Brak kandydatów daje maskę tła.
-
-### Etykiety, widoczność i materiały
-
-Obie maski nadal są R32_UINT: pre_dlss/npc_mask.dds i post_dlss/npc_mask.dds.
-Odwzorowanie po DLSS przenosi dowolną etykietę 1..N, zamiast tylko wartości 1,
-z dotychczasową kontrolą głębi. Tabela npc_mask.targets zawiera label, npc_id,
-native_pixels, post_pixels i visible. visible_npc_ids wyznaczamy z co najmniej
-jednego jednoznacznego piksela końcowej maski po DLSS.
-Częściowo zasłonięty NPC zostaje ze swoją widoczną częścią. Osoba bez pikseli
-nie trafia na listę widocznych; status occluded_or_unresolved odróżnia to od
-udowodnionego pełnego zasłonięcia przy nadal niepełnym pokryciu materiałów.
-
-W JSON 11 usunięto pojedyncze npc_id/npc_label i wybór według środka kadru.
-Dodano targets, visible_npc_ids, layer_bytes i ambiguous_native_pixels.
-Statystyka native candidate_pixels oznacza piksele pasujące do co najmniej
-jednej warstwy (w tym niejednoznaczne). Nie mierzymy liczby odrzuconych
-fragmentów wszystkich warstw; native depth_disagreement_pixels ma null.
-
-Każde pominięcie ma npc_label oraz pso_state: depth enable/function, stencil
-front/back function, sample count/mask, alpha-to-coverage, fill mode, forced
-samples, conservative raster, depth/slope bias, blending i logic op.
-To pozwoli ustalić konkretną bramkę blokującą hair_gbuffer. Nie wyłączono jej
-na ślepo i nie deklarujemy jeszcze naprawionego pokrycia włosów. UAV/blending,
-niezweryfikowane shadery i pozostałe ograniczenia nadal pozostają jawne.
-
-Zmiany mieszczą się w uzgodnionych istniejących modułach kolektora oraz hosta.
-CS jest wbudowany w instance_mask.cpp, kompilowany przez wspólny CMake do
-nagłówka w build/. Bez runtime kompilatora i nowych projektów. Host cvdc.6
-używa mask API 4 (tablica celów, prywatna kopia scene depth i GPU resolve); kolektor wymaga
-całej paczki. Baza upstream i SDK bez zmian.
-
-### Weryfikacja
-
-Jednorazowa próba D3D12/WARP uruchomiła rzeczywisty CS wygenerowany przez build.
-Na trzech syntetycznych warstwach i scenie 4x2 oczekiwano etykiet
-[1,1,2,0;1,2,0,UINT_MAX]. Readback był dokładnie zgodny: dwie widoczne osoby,
-trzecia całkowicie zasłonięta, tło i konflikt równej głębi. Nie jest to test
-integracji z grą ani potwierdzenie stanu materiałów na NVIDIA. Tymczasowy helper
-nie stanowi utrzymywanego test suite i jest usuwany przed zakończeniem etapu.
-
-Próba użytkownika: zainstalować pełny ZIP 0.10.0 i wykonać F8 przy kilku NPC,
-przy wzajemnym i częściowym zasłonięciu oraz przy ścianie. Sprawdzić obie maski,
-tabelę labels/ID, visible_npc_ids i stany PSO włosów. Podgląd integer R powinien
-obejmować zakres 0..największa etykieta (autofit), nie ograniczenie 0..1.
-coverage_complete i ground_truth_validated nadal false.
-
-Weryfikacja wydania 0.10.0: solucja Release i Debug skompilowana; build-info
-cvdc.6 / mask API 4, obce ABI odrzucone. ZIP ma sześć zgodnych plików i prawidłowe
-CRC. Próba WARP objęła także prywatną kopię R32G8X24 native depth i odczyt
-SRV R32_FLOAT_X8X24. Sprawdzono rzeczywistą funkcję MaskJson na fiksturze:
-poprawny JSON, visible_npc_ids wynikające z liczby pikseli i dokładne wartości
-PSO pominięć. Katalog obu jednorazowych prób i stary ZIP 0.9.0 usunięto.
-Pozostają dwa wcześniejsze ostrzeżenia upstream o filesystem::u8path.
-Nie przeprowadzono próby nowego przebiegu w grze ani naprawy konkretnego stanu
-PSO włosów — kolejne przechwycenie dostarczy potrzebnych szczegółów.
-
-
-## Włosy ze stencil — 0.11.0 / cvdc.7
-
-Ten etap rozszerza maski wszystkich NPC z 0.10.0. Nie zmienia synchronizacji,
-zasad widoczności, par RGB/depth ani odwzorowania maski po DLSS. API masek 5,
-JSON 12; kolektor wymaga dokładnie hosta cvdc.7 z paczki.
-
-Analiza trzech przechwyceń z 2026-11-09 09:34 potwierdziła 3, 5 i 2 widoczne
-ID oraz zgodność liczników z DDS. Nieblendowane shadery hair_gbuffer_velbuff_solid
-były odrzucane przez StencilEnable=1 i front/back EQUAL (3), pomimo prawidłowych
-pozostałych stanów. Część drawów była odrzucana wcześniej przez listę VS.
-
-W instance_mask.cpp dodano dwa VS po audycie lokalnego shader_final.cache:
-08c74c6dfac58beee1303bc21246ea4b i 42fc0fe886055225c25bcdaf0f0e3a30.
-Są to skinned VS 6.0 z odczytami SRV/CBV i wyjściami etapu, bez UAV, atomików
-i zapisów do zasobów. Oryginalny bytecode jest nadal pobierany z PSO gry, bez
-jego modyfikacji i bez dystrybucji plików shaderów gry.
-
-Wyjątek stencil dotyczy wyłącznie PS 476a23ff00ebac8fdb2db7ce1d155e6c oraz
-585859169ff0ed523277312dce1decad (hair GBuffer solid). Wymaga EQUAL na obu
-stronach oraz oryginalnego braku zmian stencil (write mask 0 lub wszystkie
-operacje KEEP). Pozostałe ograniczenia shaderów i stanów nadal obowiązują.
-Blendowane przebiegi hair_basecolor_blend i akumulacja z zapisami UAV pozostają
-pomijane. To nie jest pełne pokrycie półprzezroczystych kosmyków.
-
-Warstwy NPC mają teraz R32G8X24_TYPELESS z DSV D32_FLOAT_S8X24_UINT, SRV płaszczyzny
-0 ma R32_FLOAT_X8X24_TYPELESS. Przed każdym dopuszczonym draw włosów kopiujemy
-wyłącznie stencil z aktualnego oryginalnego DSV do właściwej warstwy NPC.
-Dotychczasowa prywatna głębia ciała zostaje zachowana. PSO maski zachowuje
-oryginalny stencil read mask, funkcje EQUAL i bieżący OMSetStencilRef; blokuje
-zapis stencil. Oryginalne VS/PS, discard i SV_Depth pozostają niezmienione.
-Po replay przywracamy PSO i cele gry.
-
-Uchwyty DSV są mapowane przez obserwację CreateDepthStencilView oraz obu metod
-CopyDescriptors urządzenia. Mapa ma limit 65536 wpisów; nie przechowuje referencji
-utrzymujących tekstury gry przy życiu. Używamy wyłącznie zasobu aktualnie
-prawidłowo związanego przez grę. Akceptowany jest jawny DSV 2D mip 0, D32S8,
-jedna warstwa/mip/próbka, rozmiar natywny (również widok 2DArray o jednej
-warstwie 0 na takim zasobie). Nieznany/defaultowy deskryptor jest
-pomijany z original_stencil_descriptor_or_format_not_tracked.
-
-Stany źródła są śledzone przez ResourceBarrier tylko w obrębie tej samej listy
-poleceń od Reset/ClearState, bez wnioskowania z kolejności innych workerów.
-Śledzenie działa tylko podczas przechwycenia. Każde uzbrojenie ma osobny numer
-epoki; wiedza sprzed przerwy w śledzeniu nie może zostać ponownie użyta.
-Split begin i aliasing unieważniają wiedzę. Stan stencil musi być znanym stanem
-DEPTH_READ lub DEPTH_WRITE, ewentualnie z dodatkowymi flagami SRV. Brak takiego
-stanu to original_stencil_state_not_known_on_recording_list. Nie zgadujemy
-DEPTH_READ na podstawie samej flagi read-only DSV. Kopia chwilowo odpina OM,
-przełącza wyłącznie płaszczyznę stencil źródła do COPY_SOURCE i prywatną do
-COPY_DEST, a następnie przywraca dokładne poprzednie stany. Nie zmienia trackera
-gry, shader-visible heaps, root args ani StencilRef. Hooki są odpinane przy unload.
-
-D32S8 zajmuje 8 zamiast 4 bajtów na piksel warstwy. Limit payloadu własnych
-tekstur wzrósł z 256 do 512 MiB, aby zachować obsługę próby z 40 kandydatami przy
-1485x835. Nadal przekroczenie limitu odrzuca całe przechwycenie. Jest to limit
-payloadu, nie pomiar całkowitej alokacji sterownika.
-
-capture.json zawiera stencil_copied_ranges i hair_stencil_policy; log NPC masks
-zawiera stencil_copied. Dodatnia wartość potwierdza nagranie kopii i replay
-obsługiwanego przebiegu, a nie liczbę widocznych pikseli włosów. Widoczność nadal
-wynika z końcowej maski po porównaniu głębi. Pokrycie pozostaje częściowe.
-
-Do próby w grze: zainstalować całą paczkę 0.11.0, zrobić F8 na kilku osobach
-z włosami i porównać obie maski z RGB. Sprawdzić stencil_copied_ranges oraz nowe
-przyczyny pominięć. Zachowanie deskryptorów i barier silnika wymaga tej próby;
-sama kompilacja nie potwierdza kompletności włosów.
-
-
-Weryfikacja 0.11.0: oba projekty Release i Debug zbudowane przez solucję VS.
-Próba GPU na WARP kompilowała rzeczywistą funkcję copyStencil i obserwator barier
-z instance_mask.cpp do jednorazowego programu w build/. Stencil [0,3,3,5]
-skopiowany do drugiej warstwy NPC przepuścił przy EQUAL(ref=3) tylko piksele 1 i 2:
-głębia [0.5,0.75,0.75,0.5]. Głębia pierwszej warstwy [0.125,...] i źródła
-[0.25,...] pozostała bez zmian. Sprawdzono odrzucenie nieznanego stanu i
-przywrócenie źródłowego DEPTH_READ|PIXEL_SHADER_RESOURCE|NON_PIXEL_SHADER_RESOURCE.
-Warstwa debug D3D12 nie zgłosiła błędów; jedyne ostrzeżenia próby dotyczyły
-celowo innych niż optimized clear value wartości użytych do kontroli głębi.
-Program i artefakty tej próby usunięto, bez dodania zestawu testów do repozytorium.
-Sprawdzono tożsamość DLL cvdc.7/API 5, odrzucenie obcego ABI i zgodność sześciu
-plików ZIP z Release. Nie wykonano jeszcze próby tej wersji w grze.
-
-
-## Naprawa startu gry — 0.11.1 / cvdc.8
-
-Wersja 0.11.0 jest wadliwa: w deviceHooks pominięto CreateSampler (slot 22)
-pomiędzy CreateDepthStencilView (21) a CopyDescriptors (23). Hook CopyDescriptors
-trafił do slotu CreateSampler, a CopyDescriptorsSimple do CopyDescriptors.
-Wywołania tworzenia samplerów przekazywały argumenty z niewłaściwą sygnaturą
-funkcji. Logi prób użytkownika 2026-11-09 10:32 i 10:33 pokazują access violation
-przy starcie w nvwgf2umx.dll, przed uzbrojeniem F8. Zainstalowany DLL ma hash
-zgodny z wydanym 0.11.0; przyczyna leży w naszym podłączeniu hooków.
-
-Poprawiono wyłącznie indeksy instalacji i odpinania hooków w instance_mask.cpp:
-DSV 21, kopiowanie zakresów 23, kopiowanie proste 24. CreateSampler 22 pozostaje
-niezmieniony. Nazwane stałe opisują także zakres VirtualProtect obejmujący teraz
-cztery sloty 21..24, z pominięciem samplera przy podmianie. Logika masek włosów,
-stencil, shaderów, pamięci i synchronizacji pozostaje taka jak w 0.11.0.
-Host cvdc.8 zachowuje mask API 5 i JSON 12. Instalujemy kolektor 0.11.1 oraz
-REDGraph cvdc.8 z jednego ZIP-a; kolektor odrzuca poprzedni host.
-
-Sprawdzono pozycje wszystkich hooków urządzenia i listy poleceń przez offsetof
-struktur C-vtable z używanego Windows SDK 10.0.26100. Rzeczywisty kod deviceHooks,
-callbacków i odpinania skompilowano do jednorazowej próby. Na WARP i lokalnym GPU
-z włączoną warstwą debug D3D12 przeszły: zakładanie idempotentne, CreateSampler,
-CreateDepthStencilView, obie metody CopyDescriptors dla DSV i samplerów oraz dwa
-cykle odpinania/ponownego zakładania. Potwierdzono prawidłową mapę zasobów DSV,
-niezmieniony slot samplera i przywrócenie wszystkich oryginalnych adresów metod.
-Warstwa debug nie zgłosiła błędów. Ostrzeżenia próby dotyczyły ignorowanego pola
-ComparisonFunc w samplerze nieporównującym. Poprzednia próba kopiowania stencil
-z 0.11.0 nie obejmowała podłączania hooków i nie mogła wykryć tej regresji.
-
-Nowa wersja wymaga potwierdzenia startu gry i następnie F8 w grze. Nie traktujemy
-próby izolowanego urządzenia jako dowodu zgodności wszystkich modów użytkownika.
-
-Release i Debug 0.11.1 zbudowane przez solucję VS. ZIP zawiera sześć plików
-zgodnych z Release; eksport DLL potwierdza cvdc.8 / mask API 5 i odrzucenie
-obcego ABI. Wadliwy ZIP 0.11.0 i jednorazowe programy weryfikacyjne usunięto
-z katalogu build. Nie zmieniano instalacji gry ani danych użytkownika.
-
-
-## Akceptacja etapu masek widocznych NPC — 2026-11-09
-
-Użytkownik potwierdził poprawny start gry z paczką 0.11.1 oraz wizualnie poprawne
-przechwytywanie włosów w nowych maskach. Na tej podstawie uzgodniono zakończenie
-bieżącego etapu PoC. Nie wykonywano kolejnych zmian kodu ani buildu.
-
-Sprawdzono pięć przechwyceń z sesji redgraph-2026-11-09-10-46-28.log oraz
-cyberpunkvisiondatacollector-2026-11-09-10-46-28.log:
-
-| Czas przechwycenia | Kandydaci | Widoczne ID | Przebiegi z kopią stencil |
+Both masks are R32_UINT (0=background, 1=chosen NPC). The mask is no longer created in the
+root of the new capture. Older user data remains intact; cleanup broken records
+recognizes both versions of the system. The masks enter the atomic recording and calculation
+of the required space together with the rest of the data.
+
+The native mask compares the actual depth of replayed geometry with the recorded
+native scene depth. The output mask samples a label at
+`src = floor(integer_output_pixel * native_size/output_size)` clamped to the image.
+A positive label is retained only when the sample's native depth agrees with the
+captured output depth. Both comparisons use an initial tolerance of
+`max(4*ULP(reference_depth),1e-8)` and require finite, positive depth <=1. Labels
+use point sampling, and mismatched or uncertain edges remain unfilled.
+
+This mapping was checked on user files from 23:45:19: 100% positive, finite pixels post kreph
+was consistent with point mapping in this tolerance. The mapping by pixel means gave approx.
+57%. The offline Shader InitUpscaledDepth PS e26a1b0e887a05b9d4e4ca2d831bf2f6: point-load
+branch uses the total output pixel and floor after scaling. Shader also has a filtered
+variant; we do not assume its compatibility, positive pixels with incompatible depth are
+rejected, and comparisons and compatibility numbers go to JSON/logu.
+
+This is not the exact segmentation of the temporal reconstruction of DLSS. We do not play its
+story or promise identical coverage on edges. `exact_dlss_segmentation=false`,
+`coverage_complete=false` and `ground_truth_validated=false` remain explicit. The range of
+opaque materials, omissions of alpha/dissolve, lack of full morph/crowd and one person remain
+unchanged.
+
+JSON schema 9: npc_mask.path indicates post_dlss/npc_mask.dds; native_mask describes the
+original, post_dlss_mask provides mapping and depth_compared/matched_pixels. Synchronization
+contains graph_signature, graph_validated, allowed_nodes, clear_recorded and copy_recorded.
+The omissions have a separate cause of `pass_outside_gpu_snapshot_interval`, instead of mixing
+them with CPU seal time.
+
+### User Test
+
+Install the entire 0.8.0 package with both DLLs when the game is disabled. After F8 check the
+mask in each subdirectory together with the corresponding RGB. Channel R, insert, range 0–1.
+Make a visible NPC in the middle of the frame, partial cover and movement. Skipped hair/alpha
+will not be full-figure. In the NPC logo, we expect native_visible/post_visible and depth
+compatibility; in the absence of files, a specific capture error, and an undetected frame
+replacement.
+
+Verification includes build and analysis of saved data; the new course of the game requires
+user testing. We do not present the analysis of the older depths as a test of the new replay
+code on the GPU.
+
+Issue 0.8.0: Release and Debug solo compilations have been successful. Exported build-info
+ready-to-use DLL (cvdc.4 / API mask 2, unknown ABI rejected) and CRC and the compatibility of
+all six ZIP files with Release. There are two earlier upstream warnings about
+filesystem::u8pathOld ZIP removed 0.7.0; the shader audit files did not remain in the
+repository. No attempt was made on the new build in the game.
+
+
+## Original shaders and depth-only — 0.9.0 / cvdc.5
+
+The approved stage replaces the PS and the colour label buffer of the previous mask. It still
+applies to one selected NPC; it does not yet introduce rules for covering semi-transparent
+materials or new mapping of owners of morph/crowd.
+
+### Run and safety
+
+The PSO clone retains the bytecode of the original VS and PS, root signature, parameters,
+textures and geometry inputs. NumRenderTargets=0; the only output is its own D32_FLOAT DSV.
+The original disccard rejects the fragment, and SV_Depth retains the depth calculated
+material. Without the PS still works geometrical depth-only. The own DSV has reversed-Z clear
+0 and the recording of the nearest depth; we perform a screen-back control after reading. We
+restore the PSO and all original OM targets after drawing. We do not touch text descriptors,
+root arguments or game buffers.
+
+The audit included hadhe earlier census and omissions from the three latest captures. The 87
+PS: 52 containing discard and 8 with the output of shader trodh (categories may overlap), and
+76 VS without registration to resources. Five PS with records to UAV remain unapproved. Also,
+the shader flags have been checked; the allowed PS do not force the ForceEarlyDepthStencil.
+The lists are closed; the unknown shaders are not automatically considered as safe. No color
+targets block UAV entries. We do not remove instructions from the original shaders and we do
+not guess the text values.
+
+The two observed renderstage_hair_alpha_accum hairshaders perform atomic records to u1 and use
+their results. Their re-execution could change the game buffers, therefore they remain
+omitted. Later, verified hair_gbuffer_velbuff_solid blades can be played with original inputs.
+This is not a promise to fully cover the semi-transparent hair tips. hair_basecolor_blend
+Shaders undergo an additional blending goal that still rejects semi-transparent materials.
+Other geometry goals, stentcil, rasterization, viewport, ovals, active queers and submission
+order remain.
+
+VS/PS copies are shared between PSO descriptors. The key includes HASH, container checksum and
+size; including the descriptors, the existing 64 MiB limit applies. This prevents reproduction
+of a large PS for each state permutation. We do not pack bytecode games or compiler running in
+the game.
+
+### Reading and metadata
+
+The reading of the GPU now includes five images: two pairs of RGB/depth and their own NPC
+depths. All five markers and Fence N+1 are mandatory. The reading of the NPC depth is still
+after upscaling, in the same frame pair and in the post_dlss pair list. We pass only DS ->
+COPY_SOURCE -> DS. The reading of the own R32_UINT rendering target, RTV heat, its clear,
+readback and barriers, fixed PS and generating it by CMake. The DXC remains needed when
+building the existing diagnostic cover.
+
+On the positive worker, the finished values of the own depth in (0,1) create candidates. After
+compatibility with the native step scene, they receive the label 1; the rest has 0. Further
+mapping after DLSS retains the existing point mapping and control of depth. The paths of
+both masks remain pre_dlss/npc_mask.dds and post_dlss/npc_mask.dds, R32_UINT. The cutting of
+the mask in the CPU and the recording are covered by the nuclear capture.
+
+JSON schema 10 saves the method=original_vs_ps_depth_only, original_ps_unmodified,
+color_targets_bound=0 and the meters original_ps_ranges, no_ps_ranges, discard_ranges and
+shader_depth_ranges. The last two indicate the ranges of drafts with the corresponding shader
+features, not the number of pixels actually rejected. The reasons for omissions distinguish
+unknown shader, UAV records, early depth, blending and other state limitations. For masks
+still coverage_complete=false, ground_truth_validated=false and exact_dlss_segmentation=false.
+
+The 3 API changes rg_mask_info: removes labels, adds run counters. The rg_host table retains
+the current offsets and function signatures; the size of mask_info and build-info protect
+against mixing different releases. The upstream and RED4ext SDK database are unchanged; one
+0.9.0 package with both DLL.
+
+### Review and test in the game
+
+A one-off screen course of D3D12 was performed on WARP. PS wrote color and SV_Depth=0.25,
+geometry had depth=0.75, and the left half of 4x4 was rejected by a disc. Without any RTV
+pipeline was created and executed: 8 pixels remained clear=0, 8 had exactly a depth depth=0.25
+after readback. This confirms the mechanism of depth-only/PS/wycinania, not the action of the
+gameshader on NVIDIA. The maintained suite test has not been added; the one-time trial files
+are removed after work.
+
+In the game you should install a full ZIP, set NPC with visible hair and clothing, perform F8
+and partial blinding and movement. Compare both masks with a corresponding RGB; in JSON we
+expect positive discard_ranges and, with hair, shader_depth_ranges. Remain possible explicit
+omissions blendingu/UAV/nieznanychshaders and geometry.
+
+0.9.0 edition: Release and Debug solution compiled correctly; the above WARP test was done and
+build-info cvdc.5 / API mask 3 (other ABI discarded). CRC ZIP-a and compatibility of six files
+with Release are correct. The remaining two previous upgrade warnings filesystem::u8path. The
+old ZIP 0.8.0, the old instance_mask.hlsl/instance_mask_shader.hpp and the one-off directory
+were removed. No tests were added to the repository and no new mod attempts were made in
+the game.
+
+
+## Masks of all candidates — 0.10.0 / cvdc.6
+
+It replaces the selection of one NPC from previous releases. SelectMaskCandidates in the
+collector stops all potentially present in the frame and uncertain (no kamery/mesha/bounds).
+It rejects only cases with a set of proven reference scores outside of the frame. The choice
+uses observations on the arm, not yet an accurate animated geometry synchronized with the
+image. Session IDs are sorted and received labels 1..N. Strong handles and the owner's map
+remain attached to one capture.
+
+### Layers and connection to GPU
+
+instance_mask.cpp creates R32_TYPELESS Texture2Darray, a separate D32_FLOAT DSV per person.
+Original draw ranges go to the owner's layer. Insecure owners/abnormal ranges are omitted;
+unknown owners of other ranges of the same batcha do not invalidate the correctly identified
+range of NPC. Root arguments, original VS/PS, discard and SV_Depth remain preserved.
+
+After upscaling, the shader compute compares each layer with the native depth of the scene.
+Exactly one compatible owner gives the label=layer+1, the lack of a compatible gives 0.
+Several compatible gives UINT_MAX, which the worker converts to 0 and counts as ambiguity. We
+do not arbitrarily select one of the overlapping IDs. Tolerance remains max(4
+ULP(scene),1e-8), finished depth in (0,1].
+
+The native depth is copied to the private GPU resource at the pre pair reading, from the same
+source in COPY_SOURCE. The copy goes to NON_PIXEL_SHADER_RESOURCE and is a reference resolve
+after DLSS. Later change or aliasing the source does not affect the comparison. We do not
+extend the life of the original depth to a post. The GPU resolve has its own root signature,
+compute PSO and shader-visible heat. The callback returns RG_PASS_TOUCHED_STATE, so the host
+restores the state of the game; it also concerns errors. The layers return to DEPTH_WRITE
+before the resolve ends, and the resulting mask passes UAV -> COPY_SOURCE. There are five
+readbacks: four images and one integrated mask. Full layers per NPC do not copy on the CPU.
+
+The 1 type submission certificate, clear before drawing and resolve/copy after them, the same
+frame/view and five markers and Fence N+1 are maintained. The later CPU order still does not
+reject the drawings belonging to the earlier GPU lists. Shader-visible head and resources are
+released by retire, also after cancellation.
+
+The payload limit of your own texture is now 256 MiB (layers + labels + copies of native
+depth) to handle many people with native resolution of the current profile. This is the budget
+of PoC, not the maximum number of NPCs in the game. Additionally, there is a limit on the
+number of D3D12_REQ_TEXTURE2D_ARRAY_AXIS_DIMENSION slices. No space discards the whole with
+the log number of targets/ error code; it never cuts the list. There are limits for
+descriptors, PSOs and readbacks of previous stages. No candidates give the background mask.
+
+### Labels, visibility and materials
+
+Both masks are still R32_UINT: pre_dlss/npc_mask.dds and post_dlss/npc_mask.dds. Tracing after
+DLSS carries any label 1.N, instead of only the values 1, with the depth control so far. Table
+npc_mask.targets contains the label, npc_id, native_pixels, post_pixels and visible.
+visible_npc_ids distinguishes this from the proven full cover of the DLSS mask. Partially
+obscured NPC is with its visible part. A person without pixel does not get to the visible
+list; the status of occluded_or_unresolved distinguishes this from the proven full cover while
+still partially covering the material.
+
+In JSON 11, single npc_id/npc_label and choice by frame center were removed. Added targets,
+visible_npc_ids, layer_bytes and ambiguous_native_pixels. Native statistics candidate_pixels
+means pixels matching at least one layer (including ambiguous ones). We do not measure the
+number of rejected fragments of all layers; native depth_disagreement_pixels has null.
+
+Each omission has npc_label and pso_state: depth enable/function, stencil front/back function,
+sample count/mask, alpha-to-coverage, fill mode, forced samples, conservative raster,
+depth/slope bias, blending and logic op. This will allow you to establish a specific blocking
+gate hair_gbuffer. It has not been disabled and we do not yet declare a repaired hair cover.
+UAV/blending, unverified shaders and other restrictions remain explicit.
+
+The changes are included in the agreed existing collector and host modules.CS is built into
+instance_mask.cpp, compiled by the common CMake to the header in build/. Without runtime
+compiler and new projects. Host cvdc.6 uses the 4 API mask (target table, private copy of the
+depth scenes and GPU resolve); the collector requires the entire package. Upstream and SDK
+database is unchanged.
+
+### Verification
+
+A one-time attempt by D3D12/WARP launched the actual CS generated by the build. On three
+synthetic layers and stage 4x2 labels were expected [1,1,2,0;1,2,0,UINT_MAX]. Readback was
+exactly compatible: two visible persons, a third completely obscured, background and conflict
+equal depth. This is not an integration test or confirmation of material status on NVIDIA. The
+temporary helper does not constitute a maintained suite test and is removed before the end of
+the stage.
+
+User test: install full ZIP ZIP 0.10.0 and perform F8 at several NPCs, with mutual and partial
+curtain and against the wall. Check both masks, labels/ID, visible_npc_ids and PSO hair
+states. The R integer preview should cover the range of 0...largest label (autofit), not limit
+0..1. coverage_complete and ground_truth_validated still false.
+
+Review of 0.10.0 release and Debug compiled; build-info cvdc.6 / API mask 4, foreign ABI
+rejected. ZIP has six compatible files and correct CRC. The WARP trial also included a private
+copy of R32G8X24 native depth and read SRV R32_FLOAT_X8X24. The actual function of MaskJson on
+the fisture was tested: correct JSON, visible_npc_ids resulting from the number of pixels and
+exact PSO values of omissions. The catalog of both one-off attempts and old ZIP 0.9.0 removed.
+There are two earlier upstream warnings about filesystem::u8path. No attempts were made to
+re-run in the game or fix a specific condition of PSO hair — another capture will provide
+the necessary details.
+
+
+## Hair with stencil — 0.11.0 / cvdc.7
+
+This stage extends the masks of all NPCs with 0.10.0. It does not change synchronization,
+visibility rules, RGB/depth pairs or image mask after DLSS. API masks 5, JSON 12; the
+collector requires exactly cvdc.7 host from the package.
+
+Analysis of three captures with 2026-11-09 09:34 confirmed 3, 5 and 2 visible ID and DDS
+compatibility. Unblended hair_gbuffer_velbuff_solidshaders were rejected by StencilEnable=1
+and front/back EQUAL (3), despite the correct remaining states. Some of the drawings were
+rejected earlier by the VS list.
+
+In instance_mask.cpp, two VS were added after the local audit shader_final.cache:
+08c74c6dfac58beee1303bc21246ea4b and 42fc0fe886055225c25bcdaf0f0e3a30. These are skinned VS
+6.0 with SRV/CBV readings and stage outputs, without UAV, atoms and resource entries. The
+original bytecode is still downloaded from the PSO of the game, without its modification and
+without distribution of the game's shader files.
+
+Exception stencil applies only to PS 476a23ff00ebac8fdb2db7ce1d155e6c and
+585859169ff0ed523277312dce1decad (hair GBuffer solid). It requires EQUAL on both sides and the
+original lack of stencil changes (write mask 0 or all KEEP operations). Other Shaders and
+states limitations still apply. Blended hair_basecolor_blend runs and accumulation with UAV
+records remain omitted. This is not a full coverage of translucent bellies.
+
+The NPC layers now have R32G8X24_TYPELESS with DSV D32_FLOAT_S8X24_UINT, SRV planes 0 has
+R32_FLOAT_X8X24_TYPELESS. Before each authorized hair drawing we copy only the stencil from
+the current original DSV to the correct NPC layer. The former private body depth is preserved.
+PSO masks retain the original stencil read mask, EQUAL features and current OMSetStencilRef;
+blocks the stencil recording. Original VS/PS, discard and SV_Depth remain unchanged. After
+replay we restore PSO and the game objectives.
+
+The DSV handles are mapped by observing the CreateDepthStencilView and both CopyDescriptors
+methods. The map has the limit of the 65536 entries; it does not store a reference that keeps
+the game's texture alive. We use only the resource currently properly associated by the game.
+It is accepted explicit DSV 2D mip 0, D32S8, one layer, mip, and sample, native size (also 2Darray
+with one layer of 0 on such a resource). Nieznany/defaultowy descriptor is omitted from
+original_stencil_descriptor_or_format_not_tracked.
+
+The source states are tracked by ResourceBarrier only within the same command list from
+Reset/ClearState, without requesting from the order of other workers. The tracking works only
+during the capture. Each weapon has a separate era number; knowledge before the tracking
+break cannot be reused. Split begin and aliasing invalidate the knowledge. The stencil status
+must be the known state of DEPTH_READ or DEPTH_WRITE, possibly with additional SRV flags. No
+such condition is original_stencil_state_not_known_on_recording_list. We do not guess
+DEPTH_READ on the basis of the read-only DSV flag itself. The copy temporarily unwinds the OM,
+switches only the source stencil plane to COPY_SOURCE and private to COPY_DEST, and then
+restores the exact states. It does not change the game tracker, shader-visible heats, root
+args, or StencilRef. Hooki are removed.
+
+D32S8 occupies 8 instead of 4 bytes on a layer pixel. The payload limit of its own texture has
+increased from 256 to 512 MiB to maintain trial support with 40 candidates at 1485x835. Still
+exceeding the limit rejects all capture. This is the payload limit, not measuring the
+total driver allocation.
+
+capture.json contains stencil_copied_ranges and hair_stencil_policy; NPC logo mask contains
+stencil_copied. The positive value confirms the recording of the copy and replay of the
+supported course, not the number of visible hair pixels. Visibility is still due to the final
+mask after depth comparison. The cover remains partial.
+
+To try in the game: install the entire package of 0.11.0, make F8 on several people with hair
+and compare both masks with RGB. Check stencil_copied_ranges and new reasons for omissions.
+The behavior of descriptors and engine barriers requires this attempt; the compilation itself
+does not confirm the completeness of the hair.
+
+
+Verification 0.11.0: both Release and Debug projects built by VS solo. GPU test on WARP
+compiled a real copy functionStencil and an observer of barriers from instance_mask.cpp For
+single-use use build/. Stencil [0,3,3,5] copied to the second layer of the NPC passed at
+EQUAL(ref=3) pixels only 1 i 2: Depth [0.5,0.75,0.75,0.5The depth of the first
+layer.0.125,...] and sources [0.25,...] remained unchanged. Rejection of unknown state and
+restoration of source DEPTH_READ|PIXEL_SHADER_RESOURCE|NON_PIXEL_SHADER_RESOURCE. The debug
+D3D12 layer did not report errors; the only warnings of the sample concerned intentionally
+other than the optimal clear value values used for depth control. The program and artifacts of
+this attempt were removed, without adding a set of tests to the repository. cvdc.7/API 5,
+rejection of a foreign ABI and compatibility of six ZIP files with Release. No attempt has yet
+been made on this version in the game.
+
+
+## Game startup repair — 0.11.1 / cvdc.8
+
+Version 0.11.0 is defective: in deviceHooks omitted CreateSampler (slot) 22) between
+CreateDepthStencilView (21) a CopyDescriptors (23Hook). CopyDescriptors He went to the slot
+CreateSampler, a CopyDescriptorsSimple ed CopyDescriptorsInvoking samplers gave arguments with
+the wrong function signature. User test logs 2026-11-09 10:32 i 10:33 show access vibration at
+startup in nvwgf2umx.dll, before weaponizing F8. Installed DLL has a hash in accordance with
+the released 0.11.0; the reason lies in our hookup.
+
+Fixed only the indexes for installing and unhooking hooks in instance_mask.cpp: DSV 21, copy
+ranges 23, copy simple 24. CreateSampler 22 remains unchanged. Named constants also describe
+the range VirtualProtect now including four slots 21..24, with the omission of the sampler at
+the switch. Logic of hair masks, stencil, shaders, memory and synchronization remains as in
+0.11.0Host cvdc.8 keeps the API mask 5 and JSON 12We're installing the collector 0.11.1 and
+REDGraph cvdc.8 from one ZIP; collector rejects previous host.
+
+Checked the positions of all device hooks and command lists by offsetof C-vtable structures
+from the used Windows SDK 10.0.26100. The actual deviceHooks, callbacks and unhooking code was
+compiled for a single test. On WARP and local GPU with the debug D3D12 layer turned on they
+passed: establishing idmpotent, CreateSampler, CreateDepthStencilView, both methods
+CopyDescriptors for DSV and samplers and two cycles odpinania/ponownego establishing. The
+correct DSV resource map, the unchanged sampler slot and the restoration of all original
+method addresses have been confirmed. The debug layer has not reported errors. ComparisonFunc
+in an incomparable sampler. Previous attempt to copy stencil from 0.11.0 did not include
+hook-up and could not detect this regression.
+
+The new version requires confirmation of the start of the game and then F8 in the game. We do
+not treat an isolated device as proof of the compatibility of all user fashions.
+
+Release and Debug 0.11.1 built by VS. ZIP solution contains six files compatible with Release;
+DLL export confirms cvdc.8 / API mask 5 and the rejection of a foreign ABI. Faulty ZIP 0.11.0
+and one-time verification programs were removed from the build directory. The installation of
+the game and user data were not changed.
+
+
+## Acceptance of NPC visible mask stage — 2026-11-09
+
+The user confirmed the correct start of the game with the 0.11.1 package and visually correct
+hair capture in new masks. On this basis it was agreed to complete the current stage of PoC.
+No subsequent changes to the code or build were made.
+
+Five captures from redgraph-2026-11-09-10-46-28.log and
+cyberpunkvisiondatacollector-2026-11-09-10-46-28.log sessions were checked:
+
+| Capture Time | Candidates | Visible ID | Runs with stencil copy |
 | --- | ---: | ---: | ---: |
 | 2026-11-09 10:49:22 | 5 | 2 | 9 |
 | 2026-11-09 10:49:29 | 44 | 4 | 7 |
@@ -898,4991 +866,4522 @@ cyberpunkvisiondatacollector-2026-11-09-10-46-28.log:
 | 2026-11-09 10:49:51 | 30 | 10 | 0 |
 | 2026-11-09 10:50:01 | 36 | 10 | 8 |
 
-Wszystkie mają complete=true, kolektor 0.11.1 i prawidłowego hosta cvdc.8/API 5.
-W każdym certyfikat kolejności GPU jest poprawny, maska ma tę samą klatkę co
-RGB/depth, nie ma niejednoznacznych pikseli właściciela ani odrzuceń maski przy
-porównaniu głębi po DLSS. Bezpośrednio odczytane etykiety i liczby pikseli obu
-plików DDS zgadzają się z tabelami JSON. Nie znaleziono wpisów error/warning/crash
-w obu logach tej sesji. Ocena wizualna włosów pochodzi od użytkownika; ta analiza
-nie stanowi osobnego, wyczerpującego audytu wizualnego wszystkich osób.
+They all have complete=true, the 0.11.1 collector and the correct cvdc.8/API 5 host. In each
+GPU order certificate is correct, the mask has the same frame as the RGB/depth collector,
+there are no ambiguous pixels of the owner or unmasks when comparing depth after DLSS. The
+directly read labels and number of pixels of both DDS files agree with the JSON tables. There
+are no error/warning/crash entries found in both logs of this session. The visual evaluation
+of the hair comes from the user; this analysis does not constitute a separate, comprehensive
+visual audit of all individuals.
 
-Zakres zaakceptowany: maski instancji wszystkich kandydatów z wyznaczaniem
-widocznych ID z końcowych pikseli, obsługa zweryfikowanego nieblendowanego przebiegu
-włosów ze stencil, wersja natywna i odwzorowanie po DLSS z kontrolą głębi.
-Pozostają jawne ograniczenia: blending, niezweryfikowane shadery i niepowiązana
-geometria, w tym część morph/crowd. Brak pikseli nadal nie jest dowodem pełnego
-zasłonięcia, a odwzorowanie po DLSS nie jest dokładną segmentacją rekonstrukcji
-temporalnej. coverage_complete=false i ground_truth_validated=false pozostają
-prawidłowymi oznaczeniami. Rozszerzanie pokrycia lub walidacji wymaga osobnego
-uzgodnienia; nie blokuje zamknięcia zaakceptowanego etapu PoC.
-
-
-## Komponenty i statyczne rigi — kolektor 0.12.0
-
-Host pozostaje cvdc.8 / mask API 5, bez zmian źródeł i DLL. Wspólna paczka 0.12.0
-zawiera nowy kolektor i ten sam REDGraph. capture.json ma schemat 13: widoczne NPC
-w npcs[] łączą npc_id/mask_label z komponentami i ich rig_id/rig_ref. Definicje są
-w rigs/rig_<numer>.json w przechwyceniu. Odczyt wyłącznie statyczny, na wątku gry
-przed uzbrojeniem maski, bez Load/Fetch i bez dynamicznych transformacji kości.
-Nie zmienia to certyfikatu synchronizacji obrazów i maski. Wiązanie komponentu
-z konkretnym draw nie jest jeszcze osobno zweryfikowane. Szczegóły i procedura
-próby są w sekcji 35 specyfikacji wykonawczej.
+Accepted range: the instances masks of all candidates with the identification of visible IDs
+from the final pixels, the handling of the verified non-blended hair pattern from the
+stentcil, the native version and the reproduction after DLSS with depth control. They remain
+explicit limitations: blending, unverified shaders and unrelated geometry, including the part
+of morph/crowd. No pixel is still not proof of full veiling, and the reproduction after DLSS
+is not an exact segmentation of temporal reconstruction. coverage_complete=false and
+ground_truth_validated=false remain valid markings. The extension or validation requires
+separate arrangement; it does not block the closure of the accepted stage of PoC.
 
 
-## Odczyt rigów dopiero po masce — kolektor 0.12.1
+## Components and static rigs — collector 0.12.0
 
-Host i mask API bez zmian. Kolektor zleca odczyt rigów na wątku gry dopiero
-po odczycie GPU i wyznaczeniu widocznych ID z post-mask (postPixels>0).
-Nie odczytuje rigów dla pozostałych kandydatów. Zachowuje uchwyty i kontrolę
-frame do końca przekazania danych. JSON 14 zawiera fazę odczytu, collection_status
-i read_npc_count. Szczegóły w sekcji 36 specyfikacji. Limit 512 MiB warstw GPU
-nie został zmieniony i nadal może odrzucić próbę przed odczytem rigów.
-
-
-## Bufor roboczy i pula pokrytych pikseli — 0.13.0 / cvdc.9
-
-Mask API 6 zastępuje tablicę pełnoobrazowych warstw jednym D32S8 scratch,
-listami per pixel/NPC w puli 128 MiB i końcowym resolve. Oryginalne VS/PS,
-zasoby shaderów, stencil włosów, najbliższa głębia dla każdego NPC i synchronizacja
-pozostają zachowane. Status GPU (przepełnienie/błąd list) jest weryfikowany przez
-kolektor przed publikacją całego przechwycenia. JSON 15 i log Sparse mask podają
-pamięć, użyte wpisy oraz liczbę merge dispatchów. Szczegóły w sekcji 37 specyfikacji.
-Wspólna paczka zawiera zgodny kolektor 0.13.0 i host cvdc.9; starszy host jest
-odrzucany przez kontrolę tożsamości.
+The host remains cvdc.8 / API mask 5, unchanged sources and DLL. The common 0.12.0 package
+contains a new collector and the same REDGraph. capture.json has a 13 diagram: visible NPC in
+nexs[] connect npc_id/mask_label to components and their rig_id/rig_ref. Definitions are in
+rigs/rig_<numer>.json in capture. The read only static, on the game thread before arming
+the mask, without Load/Fetch and without dynamic bone transformation. This does not change the
+certificate of image synchronization and mask. The binding of the component with a specific
+draw is not yet separately verified. Details and procedure are in the 35 section of the
+executive specification.
 
 
-Pierwsza próba gry 0.13.0 z 2026-11-10 11:25:52: 43 kandydatów, 28 widocznych
-NPC, 28976 wpisów sparse (flags=0), 31 wspólnych statycznych rigów i 94 odwołania
-komponentów. DDS i powiązania zgodne z JSON; wszystkie pola definicji dostępne,
-a rekonstrukcja referencyjnych transformacji local -> model zgodna numerycznie.
-Szczegóły, granice walidacji i stan logów zapisano w sekcji 38 specyfikacji.
+## Rig readback after the mask — collector 0.12.1
 
-## Obserwacja root — 0.14.0 / cvdc.10
+Host and API mask unchanged. Collector requires rig reading on the game thread only after
+reading the GPU and identifying visible ID from the post-mask (postPixels>0). It does not read
+rigs for other candidates. It retains handles and frame control until the end of the data
+transfer. JSON 14 contains the reading phase, collection_status and read_npc_count. Details in
+the 36 specification section. Limit of 512 MiB GPU layers has not been changed and can still
+reject the attempt before reading the rigs.
 
-Wspólny engine_250.hpp uzupełniono o wyraźnie oznaczony kandydacki układ
-animAnimNode_Output. Używa go wyłącznie obserwator kolektora, a nie maska hosta.
-Rewizję dystrybucji zwiększono do cvdc.10; mask API pozostaje 6, API właścicieli 1
-oraz publiczne ABI hosta pozostają zgodne. Nie zmieniono shaderów, sparse mask,
-stencil włosów ani synchronizacji obrazów. Instalacja nadal obejmuje jeden ZIP.
 
-Kolektor rozpoznaje metodę poprzez RTTI i sprawdza PE/prolog przed hookiem.
-Czyta po oryginale, bez modyfikacji grafu i danych gry. Nie eksportujemy nowego
-API animacji REDGraph. Próbki wiążemy po rzeczywistym komponencie i zasobie;
-zużycie przez renderer pozostaje niezweryfikowane. Zakres, pliki, ograniczenia
-i instrukcja próby znajdują się w sekcji 39 specyfikacji wykonawczej.
+## Working buffer and pot of covered pixels — 0.13.0 / cvdc.9
 
-## Pełny stos pozy i metadane — 0.15.0 / cvdc.11
+The 6 API mask replaces a full-image array of layers of one D32S8 scratch, lists per pixel/NPC
+in the 128 MiB pool and the final resolve. Original VS/PS, the resources of the shaders, the
+hair stencil, the nearest depth for each NPC and synchronization remain preserved. The status
+of the GPU (the overflow/mistake list) is verified by the collector before the entire
+capture is published. JSON 15 and log Sparse mask provide memory, entries used and the
+number of merge dispatches. Details in the 37 section of the specification. The common package
+contains a compatible collector 0.13.0 and host cvdc.9; the older host is rejected by identity
+control.
 
-engine_250.hpp zawiera rozpoznane statycznie pola liczników stosu i metadanych
-kontekstu animacji. Używa ich wyłącznie pasywny kolektor przy istniejącym hooku
-Output Sample; nie dodano hooków węzłów rozszerzających stos. Rewizja pakietu
-rośnie do cvdc.11, mask API 6 i ABI publicznych funkcji pozostają bez zmian.
-Shaders, stencil włosów, sparse mask oraz synchronizacja GPU nie są zmienione.
 
-Statyczna identyfikacja w PE 2.5: nazwa animAnimNode_StackTransformsExtender
-RVA 0x3276ae0 → rejestracja 0x1614407 → vtable klasy RTTI 0x35a2c80 →
-ConstructCls 0xd5e3c4 → vtable instancji 0x30fac58 → Sample 0x3b04b4.
-Sample wywołuje 0x328bc8: odczytuje stary total (+0x24), zwiększa liczbę
-rozszerzeń (+0x1c), liczy nowy total jako [+0]+[+8]+[+0x1c] i zapisuje QsTransforms
-pod indeksem stary_total+i, z krokiem 0x30. Nazwy trafiają do metadanych.
-0x328dc4 zapisuje nazwy/rodziców i referencje, a resolver 0x3b0860 odczytuje
-nazwy z metadata+0x30 dla sumy metadata[+8]+[+0x10]+[+0x20].
-To potwierdza mechanizm rozszerzeń w pliku gry, ale nie identyfikuje dwóch
-konkretnych wpisów NPC 380. Ich treść i stabilność układu wymagają runtime.
+First attempt of 0.13.0 game with 2026-11-10 11:25:52: 43 candidates, 28 visible NPC, 28976
+sparse entries (flags=0), 31 common static rigs and 94 recall components. DDS and
+JSON-compatible connections; all definitions available, and reconstruction of reference local
+transformation -> model consistent numerically. Details, validation limits and log status are
+recorded in section 38 of the specification.
 
-Zakres zapisu, mapowania i próby opisuje sekcja 40 specyfikacji. Jedna paczka
-nadal instaluje oba zgodne DLL; konfiguracja użytkownika nie jest dołączana.
+## Root observation — 0.14.0 / cvdc.10
 
-## Częściowe szkielety — kolektor 0.16.0
+The common engine_250.hpp has been supplemented by a clearly marked candidate
+animAnimNode_Output layout. It is used only by the collector's observer rather than the host
+mask. The distribution revision has been increased to cvdc.10; the API mask remains 6, the
+owner's API 1 and the public ABI host remain compatible.
 
-Mapowanie częściowych szkieletów zmienia wyłącznie kolektor i JSON18.
-Host pozostaje cvdc.11, mask API 6, bez zmian API, hooków, shaderów i masek.
-Jedna paczka zawiera nowe DLL kolektora oraz ten sam przypięty host.
-Brakujące kości mają null/status; nie uzupełniamy ich danymi referencyjnymi.
-Zakres i próba: sekcja 43 specyfikacji wykonawczej.
+The collector recognizes the method through RTTI and checks PE/prolog before the hook. Reads
+by original, without changing the graph and game data. We do not export the new REDGraph
+animation API. We bind the samples after the actual component and resource; the wear by the
+renderer remains unverified. Scope, files, limitations and test instructions are included in
+the 39 section of the executive specification.
 
-## Obserwacja skinningu — 0.17.0 / cvdc.12
+## Full post stack and metadata — 0.15.0 / cvdc.11
 
-Dodano skinning API 1 na końcu tabeli rg_host: skinning_watch i
-skinning_snapshot. Istniejące pola i struktury owner/mask zachowują układ,
-API właścicieli instancji pozostaje 1, mask API 6. Identyfikacja buildu ABI 2
-dodaje skinning_api_version; kolektor wymaga dokładnie zgodnego hosta.
-Źródła i SDK pozostają przypięte do tej samej bazy.
+engine_250.hpp contains statically recognized fields of stack counters and metadata of the
+animation context. It uses them only a passive collector with the existing hooku Output
+Sample; no pile expansion hooks have been added. The revision of the package grows to cvdc.11,
+the mask API 6 and ABI public features remain unchanged. Shaders, stencil hair, sparse mask
+and GPU synchronization are not changed.
 
-engine_250.hpp opisuje kandydatów UpdateSkinning 0x2983c8 i Map 0x298860,
-call site 0x325706 oraz vtable 0x305ca08. instance_owners.cpp obserwuje te
-funkcje tylko dla wskazanych, przypiętych NPC. Zachowuje wynikową paletę CPU
-i nazwane wejścia modelowe; mapowanie do CMesh wymaga tej samej tablicy
-inverse-bind. Snapshot przy append jest własną kopią przenoszoną przez batch
-do draw. Query jest legalne tylko w callbacku właścicieli, a klient kopiuje
-wynik przed jego końcem. Pamięć jest ograniczona do 64 MiB i przy przepełnieniu
-przechwycenie jest odrzucane. Zatrzymanie obserwacji poprzedza zwolnienie
-uchwytów NPC na wątku gry. Nie zmieniono shaderów, masek, replay ani grafu GPU.
+Static identification in the EP 2.5: Name animAnimNode_StackTransformsExtender RVA 0x3276ae0 →
+Registration 0x1614407 → vtable RTTI class 0x35a2c80 → ConstructCls 0xd5e3c4 → vtable instance
+0x30fac58 → Sample 0x3b04b4. Sample triggers 0x328bc8: reads old total (+0x24), increases the
+number of extensions (+0x1c), counts the new total as [+0]+[+8]+[+0x1c] and saves QsTransforms
+under Index stary_total+i, with step 0x30Names go to metadata. 0x328dc4 save
+nazwy/rodzicreferences and references, a resolver 0x3b0860 reads names from metadata+0x30 for
+total metadata[+8]+[+0x10]+[+0x20This confirms the expansion mechanism in the game file, but
+does not identify two specific NPC entries 380Their content and stability of the system
+require runtime.
 
-Nakładka porównuje pozycje z RGB i maską po DLSS. Stos grafu i pomarańczowy
-fallback pozostają bazą porównawczą do walidacji nowego odczytu, jawnie
-odróżnioną od cyjanowego szkieletu skinnera. Konflikt pozycji jest brakiem,
-nie powodem wyboru jednej próbki lub uśrednienia. Biały kontur to maska po DLSS.
+The scope of writing, mapping and sample describes section 40 of the specification. One
+package still installs both compatible DLL; the user configuration is not included.
 
-Nie zaimplementowano jeszcze dowodu konkretnej wersji palety zużytej przez
-GPU: wspólny obiekt i snapshot CPU przy append tego nie zapewniają.
-gpu_palette_consumption_verified i root_skin_source_verified pozostają false.
-Układ i nowe hooki wymagają próby w grze; kompilacja jej nie zastępuje.
-Szczegóły danych i próby: sekcja 47 specyfikacji. Wydanie to jedna paczka
-CyberpunkVisionDataCollector-0.17.0.zip z oboma DLL, bez INI/logów/PDB.
+## Partial skeletons — collector 0.16.0
 
-## Pochodzenie bindingu — 0.18.0 / cvdc.13
+The mapping of partial skeletons changes only the collector and JSON18. Host remains cvdc.11,
+the 6 API, unchanged API, hooks, shaders and masks. One pack contains new DLL collector and
+the same attached host. The missing bones have null/status; we do not supplement their
+reference data. Scope and sample: section 43 of the executive specification.
 
-Skinning API 2 rozszerza próbkę o binding_reason, binding_checks oraz liczniki
-źródłowych i skopiowanych macierzy. Zachowano prefix tabeli hosta, owner API 1,
-mask API 6 i build-info ABI 2. Kolektor wymaga zgodnego hosta z jednej paczki.
-Nie zmieniono shaderów, masek ani kolejności submission.
+## Skinning observation — 0.17.0 / cvdc.12
 
-instance_owners.cpp zastępuje błędny test adresów tablic sprawdzeniem zwykłej
-ścieżki SkinnedMesh (+2a0=0x716888, +2c0=0x325ed4). Wymaga aktualnego bindingu
-komponentu, zgodnej weak/strong referencji CMesh i kontrolera, par znaczników
-binding+48/pose+30 i binding+50/holder+10. FNV-1a jest odtwarzany po pełnych
-nazwach, inverse-bind, epsilonach i lodBoneMask, w kolejności silnika.
-Każdy bajt macierzy runtime musi odpowiadać źródłowej tablicy CMesh, bez
-założenia równości wskaźników. Powtórny snapshot sprawdza stabilność referencji,
-znaczników, nagłówków i wszystkich czterech payloadów; także ponownie porównuje
-kopię macierzy runtime. Kopie robocze uczestniczą w budżecie 64 MiB.
+Added skinning API 1 at the end of the rg_host table: skinning_watch and skinning_snapshot.
+The existing fields and structures of owner/mask retain the layout, the instance owners' API
+remains 1, the API mask 6. The ABI build identification of 2 adds skinning_api_version; the
+collector requires an accurate host. Sources and SDK remain attached to the same base.
 
-Obsługiwane są tablice do 2048 wpisów każda. To ochronna granica odczytu,
-nie maksymalna liczba kości silnika. Przekroczenie daje jawny unsupported.
-Inny konstruktor lub wariant override nie jest interpretowany jako zwykły CMesh.
-Przyczyny obejmują unsupported_binding_creator_or_matrix_override, brak źródła,
-niezgodną referencję zasobu, stale_binding_source_or_pose_token, nieobsługiwane
-liczniki, fingerprint mismatch, matrix copy mismatch i zmianę źródła w trakcie.
-Dalsze kontrole mapowania, pozy i palety pozostają aktywne. reason opisuje
-pochodzenie bindingu, validation_stage wskazuje też ewentualny późniejszy błąd.
-Przejście kontroli nie potwierdza wersji palety zużytej przez GPU.
+engine_250.hpp describes the candidates UpdateSkinning 0x2983c8 and Map 0x298860, call site
+0x325706 and vtable 0x305ca08. instance_owners.cpp watches these functions only for indicated,
+fastened NPCs. It retains the resultant CPU palette and named model inputs; mapping to CMesh
+requires the same inverse-bind array. Snapshot at append is its own copy carried by batch to
+the draw. Query is only legal in callback owners, and the client copies the result before its
+end. The memory is limited to 64 MiB and when overflowing the intercept is rejected. Stopping
+the observation precedes the release of NPC holders on the game thread.
 
-Paczka: mod/build/windows-x64/bin/CyberpunkVisionDataCollector-0.18.0.zip.
-Weryfikacja: kompilacja Release i Debug oraz kontrola zawartości ZIP.
-Próba w grze pozostaje do wykonania: kilka kolejnych F8, NPC nieruchomi i w ruchu,
-odczyt copied próbek oraz cyjanowych szkieletów na pose_check.dds po DLSS.
+The cover compares positions with RGB and DLSS mask. The graph stack and orange fallback
+remain a comparative basis for validation of the new reading, explicitly distinguished from
+the cyan skinner skeleton. The position conflict is a lack, not a reason to choose one sample
+or averaging. The white contour is a mask after DLSS.
 
-## Paleta GPU, ciało i głowa — 0.19.0 / cvdc.14
+The proof of a specific version of the palette used by GPU has not yet been implemented: a
+common object and a snapshot CPU at the application do not provide it.
+gpu_palette_consumption_verified and root_skin_source_verified remain false. The layout and
+new hooks require a try in the game; compilation does not replace it. Details of the data and
+sample: section of 47 specification. The release is one package of
+CyberpunkVisionDataCollector-0.17.0.zip with both DLL, without INI/log/PDB.
 
-Skinning API 3: źródłowy komponent i przypięty rig w próbce, pełne źródłowe QS
-każdej dostępnej kości oraz skinning_sources i skinning_gpu na końcu tabeli.
-Owner API 1, mask API 6, build ABI 2 pozostają zgodne. JSON21. Jedna paczka oba DLL.
-Nie dodano nowych plików źródłowych ani zależności. Mały CS jest osadzony w
-instance_mask.cpp i kompilowany przez dotychczasowy Windows SDK DXC do build/.
-Nie wymaga instalowania kompilatora shaderów w grze.
+## Origin of binding — 0.18.0 / cvdc.13
 
-### Tożsamość źródła i obsługa morph
+Skinning API 2 extends the sample with binding_reason, binding_checks and source counters and
+copied mats. Prefix of host table, owner API 1, mask API 6 and build-info ABI 2 have been
+preserved. Collector requires a compatible host from one package.
 
-Statyczny łańcuch 2.5: ISkinableComponent dispatch 0x325580 iteruje bindingi
-(+120/+12c); slot e0 bindingu 0x3255c4 przypina docelowy skin target (+40/+48)
-i wywołuje 0x325648. Ten przekazuje niezmieniony descriptor do UpdateSkinning.
-Hook source-dispatch ma kontrolę PE, prologu i callsite 0x4e4b4c. TLS jest
-zagnieżdżalny. Identyfikacja nie opiera się na nazwie root/face_rig.
-Na wątku gry przypinamy załadowane AnimatedComponent i ich zasoby rigów.
-Observer sprawdza rzeczywisty source component, jego ID, path i pointer zasobu
-zgodny z przypięciem; po skopiowaniu sprawdza je ponownie. Mapowanie weryfikuje
-hash źródłowej kości ze spanem nazw descriptoru, nazwą siatki i indeksem palety.
+instance_owners.cpp replaces the incorrect array address test by checking the usual path
+SkinnedMesh (+2a0=0x716888, +2c0=0x325ed4It requires the current binding of the component,
+consistent. weak/strong CMesh references and controller, pairs markers binding+48/pose+30 i
+binding+50/holder+10. FNV-1a is played after full names, inverse-bind, epsilonas and
+lodBoneMask, in the order of the engine. Each runtime matrix byte must correspond to the
+source CMesh array, without establishing equal indicators. markers, headers and all four
+payloads; it also re-comparates a copy of the runtime matrix. 64 MiB.
 
-Morph: zweryfikowane metody +2a0=0xee139c i +2c0=0xc0a030, vtable=0x30495b8.
-Holder pochodzi z załadowanego MorphTargetMesh (+208), jego baseMesh token +68,
-resource/control +28/+30. Nie wywołujemy Get/Fetch/Load na workerze. Override
-macierzy +2f8/count+304 zastępuje bazową tablicę zarówno przy odtwarzaniu
-fingerprintu, jak i porównaniu bindingu. Zachowano wszystkie pozostałe kontrole.
-Bezpośredni renderProxy +1e8 dostaje właściciela dopiero po poprawnej obserwacji;
-śledzony destructor bazy proxy kończy jego tożsamość. Inne warianty są pomijane.
+The boards for 2048 are supported each. This is a protective readout limit, not a maximum
+number of engine bones. The crossing gives explicit unsupported. Another constructor or
+override variant is not interpreted as a normal CMesh. The reasons include
+unsupported_binding_creator_or_matrix_override, no source, no incompatible resource reference,
+stale_binding_source_or_pose_token, unsupported counters, fingerprint mismatch, matrix copy
+mismatch and change of source during. Further mapping, pose and palette controls remain active.
+reason describes the origin of the binding, validation_stage also indicates a possible later
+error. The control pass does not confirm the version of the palette used by GPU.
 
-### Dowód palety GPU
+Package: mod/build/windows-x64/bin/CyberpunkVisionDataCollector-0.18.0.zip. Verification:
+Release and Debug compilation and ZIP content control. The test in the game remains to be
+performed: several more F8, NPC immobilized and in motion, a copy of samples and cyan
+skeletons reading on pose_check.dds after DLSS.
 
-67 hashy VS z lokalnego shader_final.cache i zaobserwowanego census grafu
-sprawdzono w DXIL: bieżąca INSTANCE_SKINNING_DATA.xy adresuje raw t10 jako
-base + boneIndex*stride. Hashy nie zastępujemy podobnym shaderem; nie dystrybuujemy
-bytecode gry. Osobny CS czyta t10 przez faktyczną GPU descriptor table drawu.
-IASetVertexBuffers (slot 44 Windows SDK) śledzi wszystkie 32 sloty; reset,
-ClearState i bundle unieważniają wiedzę. Layout musi mieć trzy float4
-INSTANCE_TRANSFORM oraz uint4 INSTANCE_SKINNING_DATA pod offsetem48, stride64,
-PER_INSTANCE, krok1. Pierwszy etap obsługuje zakres jednego wystąpienia na NPC.
+## GPU palette, body and head — 0.19.0 / cvdc.14
 
-Zasób IA jest rozpoznawany po żywym engine buffer i zakresie VA, z kontrolą
-rozmiaru i przypięciem ID3D12Resource. UPLOAD/GPU_UPLOAD dopuszcza GENERIC_READ;
-DEFAULT wymaga obserwowanego NPSR na tej liście. Nie zgadujemy ani nie zmieniamy
-stanu buforów gry. CS czyta rzeczywisty offset, stride i transformację instancji,
-sprawdza granice descriptoru, kopiuje całą paletę i zapisuje marker. Następnie
-bariera własnego UAV→COPY_SOURCE i kopia do readback. Oryginalne shadery nie są
-zmieniane. Przywracamy przez natywne RestoreState oba korzenie silnika, a potem
-konkretne graphics root/heaps/tabele/PSO dla dalszych callbacków maski i klientów.
+Skinning API 3: source component and attached rig in the sample, full source QS of each
+available bone and skinning_sources and skinning_gpu at the end of the table. Owner API 1,
+mask API 6, build ABI 2 remain compatible. JSON21. One package of both DLL. No new source
+files or dependencies have been added. Small CS is embedded in instance_mask.cpp and compiled
+by the existing Windows SDK DXC to build/. does not require installing a Shaders compiler in
+the game.
 
-Kopia jest częścią zatwierdzonego node/łańcucha GPU tej samej klatki co RGB/depth.
-Worker wymaga zakończenia fence frame+1 oraz markera w danym readback, porównuje
-wszystkie słowa palety i transformację IA z kopią przy append. status1 to pełna
-zgodność; 2 różnica palety, 3 oczekiwanie GPU, 4 nieobsługiwany shader/layout,
-5 brak wiązań/grafu, 6 stan/zasób IA niepotwierdzony, 7 alokacja, 8 marker/zakres,
-9 różna transformacja, 0 brak dowodu. Wynik dotyczy wyłącznie wskazanego drawu
-oraz sekwencji, nie wszystkich materiałów NPC ani compute skinningu dla BLAS.
-Dodatkowo PosePaletteMatches odtwarza każdą aktywną macierz z zapisanych QS
-oraz wybranej inverse-bind: model * inverse-bind, CMesh kolumnowo, paleta
-3x4 wierszowo. Wynika to z 0x298f4c → 0x299d80 → 0x298ee0. Błąd musi mieścić
-się w 64*epsilon_float*(1+suma_abs_iloczynów). To konserwatywna osłona zaokrągleń
-konstrukcji QS i dot4; odczyt GPU nadal porównujemy bitowo. status CPU5 oznacza
-niezgodną pozę; zachowuje surowe dane, ale nie tworzy z nich szkieletu. Zgodna
-paleta GPU przy niezgodnej pozie nie ustawia root_skin_source_verified.
-Kopiujemy tylko pierwszy główny draw danego source sequence/proxy lifetime,
-w docelowej klatce maski; wynik wskazuje dokładnie ten draw, nie wszystkie.
-Nieobsługiwane próby bez buforów nie zajmują budżetu alokacji GPU.
+### Source identity and morph support
 
-GPU ma osobny limit64MiB uwzględniający wyrównanie committed allocations;
-CPU zachowuje limit64MiB. Przepełnienie odrzuca capture. Zasoby przechodzą retire.
+Static string 2.5: ISkinableComponent dispatch 0x325580 iterates bindings (+120/+12c); slot e0
+binding 0x3255c4 fastens the target skin target (+40/+48) and calls 0x325648. This one
+transmits the unchanged descriptor to UpdateSkinning. Hook source-dispatch has PE, prologue
+and callsite 0x4e4b4c control. TLS is nested. Identification is not based on the name
+root/face_rig. On the game thread we fasten the loaded AnimatedComponent and their stock of
+rigs.
 
-### Eksport i wspólna nakładka
+Morph: verified methods +2a0=0xee139c and +2c0=0xc0a030, vtable=0x30495b8. Holder is derived
+from the loaded MorphTargetMesh (+208), its baseMesh token +68, resource/control +28/+30. We
+do not call Get/Fetch/Load on the worker. Override matrix +2f8/count+304 replaces the base
+array both when playing fingerprint and comparisons. All other checks have been kept. Direct
+renderingProxy +1e8 gets the owner only after correct observation; tracked destroyer of the
+proxy base ends its identity. Other variants are omitted.
 
-Końcowe inventory łączy skin target z faktycznie zaobserwowanym źródłem oraz
-ponownie potwierdzonym komponentem/zasobem animowanym. Ciało i głowa mają wspólne
-npc_id, lecz odrębne source_component_id i rig_id. Overlay iteruje ich hierarchie,
-bez łączenia rodziców przez podobne nazwy. Pełne dziedziny rigów są zapisane
-w checks[].bones: dostępna pozycja lub null z unavailable_in_skinning_sample.
-Każda próbka przechowuje też model_transform_qs i macierze CPU oraz wynik GPU.
-Cyjan=GPU potwierdzone, niebieski=CPU bez dowodu GPU, pomarańczowy=fallback grafu.
-Globalne flagi true wymagają potwierdzenia wszystkich eksportowanych próbek
-i ich końcowych powiązań rigów. Nie deklarują pełnego pokrycia ani exact DLSS.
+### GPU palette proof
 
-Weryfikacja przed wydaniem: Debug i Release, kompilacja CS z -WX, kontrola paczki.
-Walidacja nowych hooków, morph i dowodu GPU wymaga próby w grze; nie była tu
-wykonana. Paczka końcowa: CyberpunkVisionDataCollector-0.19.0.zip.
+67 hash VS from local shader_final.cache and observed graph census have been checked in DXIL:
+current INSTANCE_SKINNING_DATA.xy addresses raw t10 as base + boneIndex*stride. Hashy does not
+replace a similar shader; we do not distribute bytecode games. A separate CS reads t10 by
+actual GPU descriptor table draw. ISetVertexBuffers (Slot 44 Windows SDK) tracks all 32 slots;
+reset, ClearState and Bundle invalidate knowledge. Layout must have three float4
+INSTANCE_TRANSFORM and unint4 INSTANCE_SKINNING_DATA under offset48,stride64, PER_INSTANCE,
+step1. The first stage supports a range of one occurrence on the NPC.
 
-## Dopasowanie wersji CPU/GPU i eksport — 0.20.0 / cvdc.15
+The IA resource is recognized after a live engine buffer and VA range, with size control and
+touchdown ID3D12Resource. UPLOAD/GPU_UPLOAD allows GENERIC_READ; DEFAULT requires the observed
+NPSR on this list. We do not guess or change the status of the game buffers. CS reads the
+actual offset, stride and instance transformation, checks the limits of the descriptor, copy
+the entire palette and saves the marker. Then the UAV's own barrier→COPY_SOURCE and copy to
+readback. The original shaders are not changed. We restore both engine roots by native
+RestoreState and then specific graphics root/heaps/tabele/PSO for further callbacks of masks
+and customers.
 
-Próba 0.19.0 z 2026-11-11 obejmuje dziewięć przechwyceń (17:03:58–17:09:09),
-401 próbek. Wszystkie przeszły kontrolę CPU (status 1, etap 9). Dla 355
-odczytanych palet GPU transformacja instancji była identyczna, ale bajty palety
-różne; 45 prób miało nieobsługiwany shader/układ, jedna nie miała dowodu GPU.
-Nie było żadnego potwierdzenia GPU. Zgodność QS z własną paletą CPU nie dowodzi
-zgodności z paletą konkretnego drawu. Starsze capture nie zawierają pełnego
-odczytu GPU ani historii CPU, więc nie da się retrospektywnie potwierdzić
-przesunięcia o określoną liczbę klatek.
+The copy is part of the approved GPU node/chain of the same frame as RGB/depth. Worker
+requires end of frame+1 and a marker in a given readback, compares all the words of the palette
+and the transformation of the IA with the copy at the application. status1 is a complete
+match; 2 palette difference, 3 GPU waiting, 4 not supported shader/layout, 5 no bonds/graph, 6
+stan/zasIA unconfirmed, 7 allocation, 8 marker/zakres, 9 different transformations, 0 no
+proof. The result applies only to indicated drafts and sequences, not all NPC materials or
+compute skinning for BLAS. In addition, PosePaletteMatches play each active matrix from saved
+QS and selected inverse-bind: model *inverse-bind, CMesh columnally, palette 3x4 rowly. This
+results from 0x298f4c → 0x299d80 → 0x298ee0. Error must fit in
+64*epsilon_float*(1+suma_abs_ilocenses). This is a conservative cover for rounding QS and dot4
+structures; the reading of the GPU still compares bit. CPU5 status means incompatible pose; it
+retains raw data, but does not create a skeleton from it. A compatible GPU palette with an
+incompatible pose does not set root_skin_source_verified. Copy only the first main drawing of
+a given source sequence/proxy lifetime, in target frame Masks; the result indicates exactly
+this draw, not all. Unsupported attempts without buffers do not occupy the GPU allocation
+budget.
 
-W 0.19.0 SkinAtAppend brał najnowszy ukończony update komponentu. Nie było
-powiązania tej wersji z wersją wybraną przez asynchroniczny upload/renderer.
-0.20.0 usuwa to założenie, a nie kontrolę zgodności:
+The GPU has a separate limit64MiB including compensation for committed allocations; the CPU
+retains the limit64MiB. The overflow rejects the capture. Resources pass retire.
 
-- `instance_owners.cpp` zachowuje niezmienny łańcuch ukończonych wersji w obecnym
-  budżecie CPU 64 MiB. Append przypina jego ówczesną głowę. Aktualizacje po append
-  nie mogą zostać wybrane wstecz. Zamknięcie okna kończy gromadzenie wersji.
-- Po zatwierdzonym fence porównujemy pełne bajty faktycznego VS t10 z wersjami
-  tego samego komponentu, epoch, źródła bindingu i przypiętego rigu. Przejściowy
-  wskaźnik bufora pozy nie jest identyfikatorem assetu. Każdy kandydat zachowuje
-  wcześniejsze kontrole tożsamości/pełnej kopii inverse-bind i QS × inverse-bind.
-- Brak dokładnego dopasowania nadal daje `palette_bytes_differ`. Wiele równych
-  palet dopuszczamy tylko dla identycznych nazwanych QS, indeksów i mapowania.
-  Różne pozycje dają `ambiguous_exact_palette_versions` (10). Nie wybieramy
-  najbliższego czasu ani najmniejszego błędu, nie zwiększamy tolerancji palet.
-- Skinning API 4 dodaje `skinning_resolve` oraz pola dowodu dopasowania w
-  `rg_skinning_gpu`. Funkcja zwraca wyłącznie wcześniej potwierdzoną kopię.
-  Kolektor kopiuje całą wersję (QS, nazwy, mapowanie, sekwencję, QPC, źródło),
-  zachowując dowód drawu i world z append. Błąd przekazania daje status 11,
-  a nie fałszywe potwierdzenie. Overflow hosta/klienta odrzuca cały capture,
-  także gdy nie dotarła żadna próbka. Nie skracamy historii po cichu.
-- `render_collector.cpp/.hpp` przechowuje zarówno `append_sequence`, jak i
-  `resolved_sequence`. JSON22 zachowuje liczbę kandydatów/dopasowań oraz
-  `append_different_words` i `append_max_finite_absolute_error`. Zera w końcowym
-  porównaniu oznaczają dokładnie dopasowaną wersję, nie ukrycie pierwotnego błędu.
-- `capture.cpp` zapisuje `checks[].bones` po wyborze źródła skinningu. W 0.19.0
-  kopiował grafowe pozycje/dostępność przed zastąpieniem ich skinningiem:
-  głowa mogła mieć wszystkie null mimo narysowanego szkieletu. JSON i nakładka
-  używają teraz tych samych pozycji. Dodano jawne `pose_palette_consistent`
-  i `pose_palette_max_absolute_error`; fallback grafu ma osobny status kości.
+### Export and joint overlay
 
-Maski, shadery, włosy, odczyt obu par obrazów i synchronizacja grafu pozostają
-w tym samym wariancie. Build ABI 2, owner API 1 i mask API 6 bez zmian;
-upstream i SDK pozostają przypięte. Jedna paczka zawiera kolektor 0.20.0
-oraz REDGraph 0.6.0+cvdc.15. Nie instalować jednego DLL osobno.
+The final inventors combine the skin target with the actual observed source and the
+reconfirmed komponentem/zasobem animated. Body and head have common npc_id, but separate
+source_component_id and rig_id. Overlay takes their hierarchies, without combining parents by
+similar names. Full areas of rigs are recorded in checks[].bones: available position or null
+with unavailable_in_skinning_sample. Each sample also stores model_transform_qs and CPU matrix
+and GPU result. Cyjan=GPU confirmed, blue=CPU without GPU proof, orange=fallback graph. Global
+flags require confirmation of all exported samples and their final links of rigs. They do not
+declare full coverage or Exact DLSS.
 
-Próba końcowa: kilka F8 z bliską twarzą, całym ciałem, ruchem i odległymi NPC.
-Sprawdzić `gpu_palette.status`, dowód wybranej sekwencji, kontrolę QS oraz
-zgodność kości checks[] z pose_check.dds, RGB i maską po DLSS. Nieobsługiwane
-shadery pozostają jawnie niepotwierdzone. Sam build nie potwierdza rozwiązania
-runtime; wynik nowego dopasowania wymaga tej próby w grze.
+Verification before release: Debug and Release, CS compilation with -WX, parcel control.
+Validation of new hooks, morph and GPU proof requires trial in the game; it was not done here.
+Final package: CyberpunkVisionDataCollector-0.19.0.zip.
 
-Weryfikacja lokalna 2026-11-11: końcowy kod zbudowano w Debug i Release x64
-przez istniejącą solucję Visual Studio/MSBuild. Release utworzył ZIP z sześcioma
-plikami: oba DLL x64, trzy licencje i UPSTREAM.json. Sprawdzono CRC, zgodność
-obu DLL z katalogiem Release i manifest hosta cvdc.15/API4. Pozostały tylko
-wcześniejsze ostrzeżenia upstream C4996 u8path. Usunięto ZIP 0.19.0 i roboczy
-staging CPack; zachowano dane użytkownika i standardowe cache builda.
-Próby w grze 0.20.0 nie wykonano lokalnie. SHA256 paczki:
+## Match the CPU/GPU version and export — 0.20.0 / cvdc.15
+
+The 0.19.0 trial with 2026-11-11 includes nine captures (17:03:58–17:09:09), 401 samples.
+All past CPU control (status 1, stage 9). For 355 read GPU palettes, the instance
+transformation was identical, but bytes of different palettes; 45 attempts had unsupported
+shader/uk, one had no GPU proof. There was no GPU confirmation. The compatibility of the QS
+with its own CPU palette does not prove compliance with the palette of the particular draft. The
+older caps do not contain a full GPU readback or a CPU history, so it is not possible to
+retrospectively confirm the transfer by a certain number of framesZZ.
+
+In 0.19.0 SkinAtAppend took the latest completed update component. There was no connection of
+this version to the version selected by the asynchronous upload/renderer. 0.20.0 removes this
+assumption rather than compliance control:
+
+- `instance_owners.cpp` retains the invariable string of completed versions in the current CPU
+  budget 64 MiB. Append clips his previous head. Updates after application cannot be selected
+  backwards.
+- After the approved function, we compare the full actual VS t10 bytes with versions of the
+  same component, epoch, binding sources and the attached rig. The transient position buffer
+  rate is not an asset identifier. Each candidate retains prior identity/full copy checks
+  inverse-bind and QS × inverse-bind.
+- No exact match still gives `palette_bytes_differ`. Many equal palettes are allowed only for
+  identical named QS, indexes and mapping. Different positions give
+  `ambiguous_exact_palette_versions` (10). We do not select the nearest time or any error, we
+  do not increase tolerance of palettes.
+- Skinning API 4 adds `skinning_resolve` and match proof fields in `rg_skinning_gpu`. The
+  function returns only a pre-confirmed copy. The collector copies the entire version (QS,
+  names, mapping, sequence, QPC, source), retaining the evidence of the drawing and world from
+  the application. The transfer error gives the status of 11, rather than the false
+  confirmation. Overflow hosta/klienta rejects the entire capture also when no sample has
+  arrived. We do not shorten the story quietly.
+- `render_collector.cpp/.hpp` stores both `append_sequence` and `resolved_sequence`. JSON22
+  retains the number of candidates/matches and `append_different_words` and
+  `append_max_finite_absolute_error`. Zeros in the final comparison indicate the exact match,
+  without hiding the original error.
+- `capture.cpp` save `checks[].bones` After selecting the source of skinning. W 0.19.0 copying
+  graphics pozycje/dostVulnerability before replacing them with skinning: the head could have
+  all the null despite the drawn skeleton. JSON and the cover now use the same items. Added
+  explicit `pose_palette_consistent` i `pose_palette_max_absolute_error`;fallback graph has a
+  separate bone status.
+
+Masks, shaders, hair, read both pairs of images and sync graphs remain in the same variant.
+Build ABI 2, Owner API 1 and Mask API 6 unchanged; upstream and SDK remain fastened. One
+package contains the collector 0.20.0 and REDGraph 0.6.0+cvdc.15. Do not install one DLL
+separately.
+
+Final attempt: several F8 with a close face, whole body, motion and distant NPC. Check
+`gpu_palette.status`, proof of the selected sequence, QS control, and compatibility of check
+bones[] with pose_check.dds, RGB and DLSS mask. Unsupported blades remain explicitly
+unconfirmed. The build itself does not confirm runtime solution; the result of the new match
+requires this attempt in the game.
+
+Local verification 2026-11-11: the final code was built in Debug and Release x64 by existing
+Visual Studio/MSBuild. Release solution created ZIP with six files: both DLL x64, three
+licenses and UPSTREAM.json. CRC checked, compatibility of both DLL with the Release directory
+and cvdc.15/API4. host manifest Only previous upgrade warnings were left with C4996 u8path.
+Removed ZIP 0.19.0 and working staging CPack; user data and standard cache builda have been
+preserved. Trials in the game 0.20.0 were not performed locally. SHA256 packages:
 `4cc92fd6cce51d8b172b49c5085be4cc7301665d605b1e6fb1a3d7ad728bdae9`.
 
-### Wynik próby w grze 0.20.0 — 2026-11-11
+### Test result in 0.20.0 game — 2026-11-11
 
-Przejrzano logi sesji 18:01:56 oraz pięć kompletnych przechwyceń JSON22:
-18:04:15, 18:04:21, 18:04:25, 18:06:26 i 18:06:46. Host potwierdza
-0.6.0+cvdc.15. Nie wykonano zmian implementacji ani nowego buildu w tej analizie.
+The 18:01:56 session logs and five complete JSON22 captures have been reviewed: 18:04:15,
+18:04:21, 18:04:25, 18:06:26 and 18:06:46. Host confirms 0.6.0+cvdc.15. No changes were made
+to the implementation or new build in this analysis.
 
-- Łącznie 217 próbek CPU, wszystkie status 1 / etap 9, z poprawnym rzeczywistym
-  źródłem, przypiętym rigiem i końcowym powiązaniem komponentu. Wszystkie mają
-  pose_palette_consistent=true; największy błąd rekonstrukcji QS × inverse-bind
-  wynosi 2.3384135494630698e-7.
-- 199 odczytów GPU ma dokładnie zgodną pełną paletę i transformację instancji,
-  zero różnych słów i zero błędu końcowego. Każdy ma jeden dokładny kandydat
-  wśród trzech ukończonych wersji; wszystkie dopasowania wybierają wersję
-  wcześniejszą niż append_sequence. Nie było palette_bytes_differ,
-  niejednoznaczności ani błędu przekazania rozwiązanej kopii. Potwierdza to
-  błąd poprzedniego założenia o najnowszej próbce CPU; odstępu w klatkach
-  nie wyznaczamy z różnicy globalnych numerów sekwencji.
-- Pozostałe 18 próbek ma status 4, unsupported_shader_or_instance_layout.
-  Nie odczytano ich palety GPU. Dotyczą NPC 681 (15), 1247 (2), 888 (1),
-  źródeł ciała i twarzy. W zapisanych metadanych ich VS hash jest zerowy:
-  copy_palette kończy się przed skopiowaniem hasha. Dane nie rozstrzygają,
-  czy chodzi o nieaudytowany VS, brak rozpoznanego PSO czy układ wejścia.
-  Zarejestrowane drawy są indexed i mają pojedyncze zakresy instancji.
-  Nie nazywamy tych prób różnicą palet. Globalne flagi potwierdzenia GPU
-  pozostają prawidłowo false we wszystkich pięciu capture.
-- Wszystkie JSON parsują się bez NaN/Infinity. 56 zestawów checks (38 ciała,
-  13 twarzy, 3 collar, 2 hair_dangle) zachowuje właściwą definicję rigu,
-  nazwy i rodziców. W pełnej domenie 7240 wpisów jest 5029 dostępnych pozycji;
-  każda zgadza się z właściwą próbką skinningu tego NPC/source_component_id/rig_id.
-  Liczniki dostępności i null/status są spójne. Błąd pustego eksportu głowy
-  mimo narysowanej nakładki nie występuje.
-- Przejrzano wizualnie wszystkie pięć par RGB/pose_check po DLSS, w tym ruch
-  pieszych na dwóch ostatnich. Widoczne łańcuchy ciała i punkty twarzy pasują
-  do postaci; brak widocznego systematycznego przesunięcia szkieletów.
-  W 13 zestawach twarzy 3376 z 3466 projektowanych punktów trafia we własną
-  etykietę, 90 w tło, żaden w etykietę innego NPC. To kontrola pomocnicza,
-  nie dowód widoczności każdego stawu ani dokładności temporalnego DLSS.
-  Liczby pikseli etykiet w plikach maski zgadzają się z JSON.
-- W ostatnim capture NPC 888 ma 5 konfliktów nazwanych pozycji ciała;
-  nakładka zachowuje 57 kości zamiast typowych 62. Surowe próbki tego źródła
-  obejmują zarówno potwierdzone wcześniejsze wersje, jak i jedną niepotwierdzoną
-  najnowszą próbkę status 4. Pięć odrzuceń jest zgodne z kontrolą rozbieżności
-  współrzędnych w SkinPoints. Nie uśredniać ich ani nie usuwać kontroli.
-- Log kolektora nie zawiera error/warning ani odrzuceń zapisu. REDGraph zgłasza
-  znane ostrzeżenie publicznej subskrypcji mesh proxies (4096), bez dowodu,
-  że spowodowało błąd analizowanych palet. Nie zmieniano tego limitu.
+- Total 217 CPU samples, all 1 status / 9 stage, with a valid real source, attached to the rig
+  and final component connection. All have pose_palette_consistent=true; the largest
+  reconstruction error QS × inverse-bind is 2.3384135494630698e-7.
+- 199 readings of GPU has a fully compatible full range and transformation of instances, zero
+  different words and zero final error. Each has one exact candidate among the three completed
+  versions; all matches select the earlier version than append_sequence. There was no
+  palette_bytes_differ, ambiguity or error of passing the solved copy. This confirms the error
+  of the previous assumption with the latest CPU sample; the frame spacing is not determined
+  from the difference of global sequence numbers.
+- The remaining 18 samples have the status of 4, unsupported_shader_or_instance_layout. Their
+  GPU palettes have not been read. They concern the NPC 681 (15), 1247 (2), 888 (1), body and
+  face sources. In the recorded metadata, their VS hash is zero: copy_palette ends before
+  copying the hash. The data does not determine whether it is an unaudited VS, a lack of
+  recognized PSO or an entry system. Registered draws are indexed and have single instances
+  ranges. We do not call these attempts a palette difference. Global GPU confirmation flags
+  remain false in all five captures.
+- All JSONs parsing without NaN/Infinity. 56 sets checks (38 body, 13 face, 3 collar, 2
+  hair_dangle) retains the proper definition of the rig, name and parent. In the full domain
+  of 7240 entries is 5029 items available; each agrees with the proper skinning sample of this
+  NPC/source_component_id/rig_id. Availability counters and null/status are consistent.
+- All five RGB/pose_check pairs have been visually viewed after DLSS, including pedestrian
+  movement on the last two. Visible body chains and facial points match the form; no visible
+  systematic offset of skeletons. In 13 facesets 3376 with 3466 designed points hit its own
+  label, 90 in the background, none in the label of another NPC. This is an auxiliary control,
+  not proof of the visibility of each pond nor the temporal accuracy of the DLSS.
+- In the last capture of NPC 888 has 5 conflicts named body positions; the overlay retains 57
+  bones instead of typical 62. Raw samples of this source include both confirmed earlier
+  versions and one unconfirmed latest sample status of 4. Five rejections are consistent with
+  the control of coordinates discrepancies in SkinPoints. Do not average them or remove them.
+- The collector's log does not contain error/warning or write-offs. REDGraph reports a known
+  public warning of the mesh proxy subscription (4096), without proof that it caused the
+  palettes analyzed to fail. This limit has not been changed.
 
-Wniosek: naprawę dopasowania wersji i eksportu JSON potwierdzono w runtime.
-Pozostaje domknięcie dowodu GPU dla 18 nieobsługiwanych prób oraz wyboru
-jednorodnego źródła pozy przy scalaniu szkieletu. Do tego czasu nie deklarować
-pełnego potwierdzenia GPU wszystkich ciał i głów ani zakończenia całego etapu.
+Conclusion: repairing the match of JSON's version and export was confirmed in runtime. There
+is a close to GPU proof for 18 unsupported attempts and the selection of a uniform source of
+pose when merging the skeleton. Until then, do not declare full GPU confirmation of all bodies
+and heads or complete the entire stage.
 
-## Kolejne drawy i szkielet GPU — 0.21.0 / cvdc.16
+## More GPUs and skeletons — 0.21.0 / cvdc.16
 
-Zaakceptowany zakres: ponawianie odczytu po odrzuconym drawie, dokładne przyczyny
-odrzucenia, szkielet tylko z potwierdzonych danych GPU i jedna wspólna paczka.
-Nie zmieniono whitelist shaderów, układu instancji ani tolerancji palet.
+Accepted range: re-reading after rejected draw, exact reasons for rejection, skeleton only
+with confirmed GPU data and one common package. No change was made to the whitelist shaders,
+instance system, or palette tolerance.
 
-W analizie 0.20.0 wszystkie 18 nieobsługiwanych prób były pojedynczymi indexed
-drawami w głównym węźle. Dla 17 z nich istnieją kolejne drawy tego samego
-owner_generation, ale g_gpuSeen blokował ich odczyt już po pierwszym odrzuceniu.
-VS hash zapisywano dopiero po udanym audycie i kontroli layoutu, co ukrywało
-konkretną przyczynę. Nie wyciągamy z dostępności kolejnego drawu wniosku,
-że na pewno ma on obsługiwany shader.
+In the analysis of 0.20.0, all 18 unsupported attempts were single indexed with draws in the
+main node. For 17, there are more drays of the same owner_generation, but g_gpuSeen blocked
+their reading after the first rejection. VS hash was not saved until after a successful audit
+and Layout control, which hid the specific reason. We do not extract from the availability of
+another dray that it certainly has supported shader.
 
-Zmiany w istniejących plikach:
+Changes in existing files:
 
-- `instance_mask.cpp/.hpp`: osobne przyczyny dla braku PSO, nieaudytowanego VS,
-  braku hasha, transformów/layoutu/semantyki/formatu/offsetu/streamu/step-rate,
-  stride/range instancji, deskryptorów, grafu, stanu zasobu i alokacji/mapowania.
-  Hash jest kopiowany przed odrzuceniem audytu. Gdy znany, zapisujemy slot/stride.
-  Kod przyczyny ma nazwę z enum rg_skinning_copy_reason, bez zgadywania wariantów.
-- `instance_owners.cpp`: grupa dowodu to frame/append_sequence/owner_generation.
-  Odrzucenie admission nie zużywa grupy. Kolejny draw może nagrać kopię tylko
-  przy tej samej zamrożonej wersji i world. Po nagraniu jednej kopii nie próbujemy
-  kolejnych drawów, aby ukryć niezgodność palet po readback. Potwierdzenie nadal
-  wymaga grafu, fence/markera, pełnych bajtów palety, world, pochodzenia bindingu
-  oraz rekonstrukcji QS × inverse-bind. Historia CPU nie rośnie wstecz.
-- Każda faktycznie podjęta próba zachowuje draw_id, copy status, reason, VS hash,
-  slot i stride. Rejestr i jego capacity uczestniczą w CPU 64 MiB. GPU kopie
-  mają dotychczasowy osobny budżet 64 MiB z wyrównaniem. Overflow/bad_alloc
-  odrzuca capture. Window stop blokuje modyfikowanie rejestru przez spóźnione
-  callbacki przed przekazaniem workerowi; zasoby GPU nadal podlegają retire.
-- `rg_host.h`: skinning API 5 rozszerza rg_skinning_gpu o rejestr prób, reason
-  i semantykę draw_id wskazującą rzeczywistą kopię. Lookup i skinning_resolve
-  nadal używają oryginalnego drawu obserwacji. Nie oznaczamy odrzuconego drawu
-  jako zweryfikowanego tylko dlatego, że udał się inny przebieg.
-- `render_collector.cpp/.hpp`: własna kopia rejestru, osobne firstDraw/gpuDraw.
-  Rozwiązana wersja i rejestr muszą zmieścić się także podczas tymczasowej kopii.
-  Zaobserwowany konflikt world nie może zostać skasowany późniejszym resolve.
-- `capture.cpp`: SkinPoints dopuszcza tylko status CPU 1, zgodność QS/palety,
-  status GPU 1, tę samą klatkę/widok i końcowe powiązanie źródła/rigu. Wspólne
-  nazwy wymagają identycznych pełnych QS, poza dotychczasową kontrolą world
-  1 mm na współrzędną. Sprzeczna kość ma null oraz conflicting_gpu_confirmed_samples.
-  Niepotwierdzone CPU/graf pozostają w JSON; usunięto ich ścieżkę rysowania
-  i uzupełniania pozy. Cyjan to wyłącznie potwierdzona poza, biały kontur maski.
-- JSON23: gpu_palette.attempts[], copy_reason, evidence_draw_id; checks podaje
-  selected_gpu_samples/excluded_unverified_samples i pełną domenę źródłowego rigu.
-  Globalne flagi nadal wymagają dowodu dla wszystkich eksportowanych próbek;
-  samo pominięcie CPU przy składaniu nakładki ich nie zmienia na true.
+- `instance_mask.cpp/.hpp`: separate causes for the lack of PSO, unaudited VS, lack of hash,
+  transformation/layout/semantics/format/offset/stream/step-rate, stride/range instances,
+  descriptors, graph, resource status, and alokacji/mapowania. Hash is copied before rejecting
+  the audit. When known, we save slot/stride. The cause code has a name from the
+  rg_skinning_copy_reason enum, without guessing the variants.
+- `instance_owners.cpp`: The group of proof is frame/append_sequence/owner_generation.
+  Rejection does not use the group. Another draft can record a copy only on the same frozen
+  version and world. After recording one copy we do not try any more drawings to hide the
+  incompatibility of palettes after readback. Confirmation still requires graph, fence/markera,
+  full bytes palette, world, origin of binding and reconstruction of QS × inverse-bind. The
+  history of CPU does not grow backwards.
+- Each actually taken attempt retains draw_id, copy status, reason, VS hash, slot and stride.
+  The register and its capacity participates in the CPU 64 MiB. GPU copies have the current
+  separate budget 64 MiB with alignment. Overflow/bad_alloc rejects the capture. Window stop
+  blocks the modification of the register by late callbacks before transferring the worker;
+  GPU resources are still subject to retire.
+- `rg_host.h`: skinning API 5 extends rg_skinning_gpu with a test log, reason and semantics
+  draw_id indicating a real copy. Lookup and skinning_resolve continue to use the original
+  observation tree. We do not mark the rejected draw as verified just because another course
+  has been successful.
+- `render_collector.cpp/.hpp`: own copy of the register, separate firstDraw/gpuDraw. Dissolved
+  version and register must also fit during the temporary copy. The observed world conflict
+  cannot be deleted later resolve.
+- `capture.cpp`: SkinPoints allows only CPU status 1, QS/palety compliance, GPU status 1, the
+  same frame/view and final source/rigu connection. Common names require identical full QS,
+  apart from the current world control 1 mm to the co-ordinate. The conflicting bone has null
+  and conflicting_gpu_confirmed_samples. Unconfirmed CPU/graf remain in JSON; their path of
+  drawing and restocking has been removed.
+- JSON23: gpu_palette.attempts[], copy_reason, evidence_draw_id; checks gives
+  selected_gpu_samples/excluded_unverified_samples and the full source domain of the rig.
+  Global flags still require proof for all exported samples; the bypass itself does not change
+  them to the true.
 
-Analiza danych 0.20.0 dla nowej reguły wykazała zero konfliktów pełnych QS/world
-między potwierdzonymi próbkami we wszystkich pięciu capture. Dla NPC 888
-potwierdzone kopie dają 62 kości źródłowego rigu, zamiast poprzednich 57:
-Hips, Spine, LeftUpLeg, RightUpLeg i Spine1 nie są już mieszane z niepotwierdzoną
-nowszą kopią CPU. To analiza istniejących danych, nie próba runtime 0.21.0.
+The analysis of the 0.20.0 data for the new rule showed zero conflicts full of QS/world
+between confirmed samples in all five captures. For the NPC 888 confirmed copies give 62 from
+the source of the rig instead of previous 57: Hips, Spine, LeftUpLeg, RightUpLeg and Spine1
+are no longer mixed with an unconfirmed new copy of the CPU. This analysis of existing data,
+not the 0.21.0 runtime attempt.
 
-Wydanie: kolektor 0.21.0, REDGraph 0.6.0+cvdc.16, skinning API 5, JSON23.
-Build ABI 2, mask API 6, owner API 1, upstream i SDK bez zmian. W grze sprawdzić
-kilka F8 z ciałem/twarzą i ruchem: odzyskane próby mają status GPU 1 oraz
-rzeczywisty późniejszy evidence_draw_id, a odrzucone wcześniejsze drawy pozostają
-w attempts. Brak obsługi musi podać dokładny reason/hash. Szkielet i checks
-muszą korzystać wyłącznie z potwierdzonych kopii, bez wyciszania konfliktów.
+Release: 0.21.0 collector, REDGraph 0.6.0+cvdc.16, skinning API 5, JSON23. Build ABI 2, API
+mask 6, Owner API 1, upstream and SDK unchanged. In the game, check out several F8 with
+body/face and movement: retrieved attempts have GPU status 1 and actual later
+evidence_draw_id, and rejected earlier lumbers remain in the attempts. No service must be
+given the exact reason/hash. Skelet and checks must only use confirmed copies, without
+suppressing conflicts.
 
-Weryfikacja lokalna 2026-11-11: końcowy kod kompiluje się w Debug i Release x64
-przez istniejącą solucję Visual Studio. Sprawdzono CRC ZIP, oba DLL PE x64,
-zgodność z Release oraz manifest cvdc.16/API5. ZIP ma sześć plików: dwa DLL,
-trzy licencje, manifest; nie zawiera PDB, INI, logów ani bytecode gry.
-Pozostały wcześniejsze ostrzeżenia upstream C4996 u8path. Próby runtime 0.21.0
-nie wykonano. SHA256 paczki: `1a2b1f78d46a117703ff47eb74b61271142548fde3238c5ab5bf980926b7b569`.
+Local verification 2026-11-11: the final code is compiled in Debug and Release x64 by the
+existing Visual Studio solution. CRC ZIP, both EP x64, compliance with Release and
+cvdc.16/API5. ZIP manifest has six files: two DLL files, three licenses, manifesto; does not
+contain PDB, INI, logs or bytecode games. Other earlier warnings upstream C4996 u8path. Trials
+runtime 0.21.0 has not been performed. SHA256 packages:
+`1a2b1f78d46a117703ff47eb74b61271142548fde3238c5ab5bf980926b7b569`.
 
-### Wynik próby 0.21.0 — 2026-11-12, sesja 00:38:26
+### Test result 0.21.0 — 2026-11-12, session 00:38:26
 
-Przeanalizowano pięć kompletnych capture JSON23: 00:39:38, 00:39:41, 00:39:47,
-00:40:00 i 00:40:08. Log potwierdza host cvdc.16. Łącznie 225 próbek CPU ma
-status 1 / etap 9; 210 uzyskało dokładne potwierdzenie GPU, 15 pozostało
-nieobsługiwanych. Nie wystąpiły różnice palet ani błędy world/readback/resolve.
+Five complete JSON23 captures were analysed: 00:39:38, 00:39:41, 00:39:47, 00:40:00 i
+00:40:08Log confirms host cvdc.16. Total 225 CPU samples have status 1 / step 9; 210 has
+received accurate GPU confirmation, 15 not supported. There were no differences in palettes or
+errors world/readback/resolve.
 
-Ponawianie odczytu działa w runtime: 19 grup miało więcej niż jedną próbę,
-18 odzyskano z dokładnym dowodem z późniejszego drawu. Pierwszy capture:
-13/13 odzyskanych; drugi: 5/6. W pozostałych trzech nie było ponowień.
-Dla wszystkich odzyskanych grup evidence_draw_id wskazuje późniejszy draw
-z nagraną kopią, a wcześniejsze odrzucenia pozostają w attempts.
+The readback works in runtime: 19 groups had more than one attempt, 18 retrieved with accurate
+proof from the later draft. The first capture: 13/13 retrieved; the second: 5/6. In the
+remaining three there were no repetitions. For all retrieved groups, evidence_draw_id
+indicates the later draft with the recorded copy, and the earlier rejections remain in the
+attempts.
 
-Wszystkie 15 końcowych odrzuceń mają dokładną przyczynę vertex_shader_not_audited:
+All 15 final rejections have the exact cause of vertex_shader_not_audited:
 
-| VS hash | Próbki bez dowodu GPU | Zaobserwowane komponenty |
+| VS hash | Samples without GPU proof | Components observed |
 | --- | ---: | --- |
-| 561b0b667147c6617339376c8fffaa0e | 8 | odzież, biżuteria, cyberramię, buty |
-| 80dfaee119dc993f08541842ff3df35e | 4 | włosy/nakrycia głowy/dodatki |
-| a24e5c533c183fad37c07314026b3898 | 3 | basehead i wariant głowy |
+| 561b0b667147c6617339376c8fffaa0e | 8 | clothing, jewelry, cyber-arms, shoes |
+| 80dfaee119dc993f08541842ff3df35e | 4 | hair/headgear/additions |
+| a24e5c533c183fad37c07314026b3898 | 3 | basehead and head variant |
 
-Pełny rejestr zawiera 36 odrzuconych prób, także poprzedzających udane odczyty:
-27 dla VS 561b..., 4 dla 80df..., 3 dla a24e..., 2 dla cc9ebc03c4d76c02d47f04032e1c6cc0.
-Ostatni VS nie pozostawił końcowego braku dowodu. Nie rozszerzono whitelisty.
+The full register includes 36 rejected attempts, also preceding successful readings: 27 for VS
+561b..., 4 for 80df..., 3 for a24e..., 2 for cc9ebc03c4d76c02d47f04032e1c6cc0. The last VS
+left no final lack of proof.
 
-Kontrola JSON nie wykazała niespójności liczników/null, nazw i rodziców rigów,
-pochodzenia dostępnych kości ani powiązań potwierdzonych sekwencji/drawów.
-W 77 zestawach checks (56 root, 13 face_rig i 8 dodatkowych) wszystkie dostępne
-pozycje pochodzą z właściwych próbek GPU tego NPC i źródłowego rigu.
-Animated0506 u NPC 819 ma jawnie zero dostępnych kości i jedną wykluczoną próbkę.
+The control of the JSON showed no inconsistencies of meters/nulls, names and parents of rigs,
+origin of available bones or links of confirmed sekwencji/draws. In 77 sets of checks (56
+root, 13 face_rig and 8 additional), all available positions come from the appropriate GPU
+samples of this NPC and source rig. Animated0506 with NPC 819 has explicitly zero available
+bones and one excluded sample.
 
-Cztery capture nie zawierają konfliktów. W pierwszym NPC 782 ma dwa konflikty
-root: Neck1 (indeks 19) i Head (22), zatem 60 dostępnych kości zamiast 62.
-Próbki GPU mają IDENTYCZNE pełne QS dla tych kości i ten sam licznik silnika
-19032, ale inny world render proxy. Czapka h1_003_ma_hat__beanie4819 jest
-przesunięta względem ciała t0_000_ma__c_base_full9394 i oczu heb_006_ma_c__middle
-o (+0.00411224365, -0.00283813477, 0) m, około 5 mm. Obrót world jest identyczny.
-Każdy world jest osobno potwierdzony z GPU. Konflikt wynika więc z przekształcania
-wspólnej pozy przez różne transformacje siatek, a nie z różnicy QS. Nie zakładamy
-bez dalszego rozpoznania, czy offset wynika z ustawienia akcesorium czy aktualizacji
-proxy. Nie zwiększać tolerancji ani nie wybierać arbitralnie pierwszej siatki.
+Four captures have no conflicts. In the first capture, NPC 782 has two root
+conflicts, Neck1 (index 19) and Head (22), leaving 60 of 62 bones available. The
+GPU samples have identical full QS values and engine counter 19032 for those
+bones, with different render-proxy world transforms. Hat h1_003_ma_hat__beanie4819
+is offset from body t0_000_ma__c_base_full9394 and eyes heb_006_ma_c__middle by
+(+0.00411224365, -0.00283813477, 0) m, approximately 5 mm. The world rotation is
+identical. Each world transform has its own GPU verification. The conflict comes
+from transforming the shared pose with different mesh transforms. Further
+investigation must determine whether the offset is due to the accessory placement
+or a proxy update. Keep the existing tolerance and require an unambiguous mesh.
 
-Przejrzano wizualnie wszystkie pose_check po DLSS: ciała, twarze, pozycje siedzące
-i idący NPC pasują do obrazów bez widocznego systematycznego przesunięcia.
-Kości odrzucone i niepotwierdzone pozostają niedostępne. Mask overlap nie jest
-samodzielnym dowodem synchronizacji/zasłonięcia. Log kolektora nie ma error/warning
-ani błędów zapisu; REDGraph nadal zgłasza znane ograniczenie publicznej subskrypcji
-mesh proxies 4096, bez dowodu związku z opisanymi brakami.
+Visually, all pose_checks after DLSS: bodies, faces, sitting positions and walking NPCs match
+images without a visible systematic shift. The rejected and unconfirmed bones remain
+inaccessible. Mask overlap is not a standalone proof of synchronizacji/zasZ. Collector log
+does not have error/warning nor write error; REDGraph continues to report a known limitation
+of public mesh proxy subscriptions 4096, without proof of connection with the described
+deficiencies.
 
-Wniosek: retry, dokładne powody i odsunięcie niepotwierdzonego CPU od nakładki
-zostały potwierdzone. Etap pozostaje częściowy: potrzebny audyt trzech konkretnych
-VS oraz ustalenie jednej poprawnej transformacji szkieletu bez przenoszenia na niego
-różnych przesunięć siatek/akcesoriów. Nie wprowadzano zmian kodu ani nowej paczki
-w ramach tej analizy. Usunięto tymczasowe podglądy DDS.
+Conclusion: the retras, the exact reasons and the removal of the unconfirmed CPU from the
+overlay have been confirmed. The stage remains partial: the need to audit three specific VSs
+and to establish one correct skeleton transformation without transferring various
+siatek/akcesori shifts to it. No changes to the code or the new package were made as part of
+this analysis. Temporary DDS previews were removed.
 
-## Zbiorczy audyt cache VS — 0.22.0 / cvdc.17
+## Collective audit of cache VS — 0.22.0 / cvdc.17
 
-Zakres zaakceptowany: audyt obu lokalnych cache gry 2.5, rozszerzenie odczytu
-palet o statycznie zweryfikowane warianty i jedna wspólna paczka. Nie obejmuje
-zmiany transformacji szkieletu/akcesoriów (konflikt NPC 782 około 5 mm),
-rozszerzania masek ani akceptacji shaderów PS bez audytu.
+Accepted range: audit of both local cache games 2.5, expansion of palette reading with
+statically verified variants and one common package. Does not include change of transformation
+of szkieletu/akcesori (conflict of NPC 782 about 5 mm), expansion of masks or acceptance of
+PSshaders without audit.
 
-### Źródła i identyfikacja
+### Sources and identification
 
-Zbadano pliki engine/shader_final.cache oraz engine/staticshader_final.cache
-z instalacji użytkownika. Cache i katalog nie są pobierane podczas buildu.
-Tożsamość audytu zachowuje manifest UPSTREAM.json w repozytorium i paczce:
+Engine/shader_final.cache and engine/staticshader_final.cache files have been tested from the
+user installation. Cache and directory are not taken during the build. The audit identity is
+preserved by the UPSTREAM.json manifest in the repository and package:
 
-| Cache | Bajty | SHA256 |
+| Cache | Bytes | SHA256 |
 | --- | ---: | --- |
 | shader_final.cache | 176912852 | `fcce67714691edfac0e19282b28062d57612c2d87dfbb6638550629756417b26` |
 | staticshader_final.cache | 16192446 | `768511fc012197f21b460cf363187d59cb9c44fa6b1a0840a1ac5e4032ef62b4` |
 
-Rozpoznano kontenery DXBC/DXIL przez magic, rozmiar, granice tablicy chunków
-oraz ich payloadów. Shader identity pochodzi z chunku HASH, nie checksumy
-nagłówka DXBC. Program kind w DXIL wybiera VS. Wszystkie powtórzenia tego
-samego HASH miały identyczny pełny kontener (SHA256), bez konfliktów treści.
-Nie twierdzimy, że jest to parser wszystkich przyszłych formatów cache.
+The DXBC/DXIL containers were recognized by magic, size, boundaries of the chatboard and their
+payloads. Shader identity comes from HASH, not a checksum of the DXBC header. The kindd program
+in DXIL selects VS. All repetitions of the same HASH had an identical full container (SHA256),
+without content conflict. We do not claim that it is the parser of all future cache formats.
 
-| Zbiór | Wynik |
+| Collection | Result |
 | --- | ---: |
-| Kontenery shader_final.cache | 20109 (14672 VS + 5437 PS) |
-| Kontenery staticshader_final.cache | 906 (63 VS + 136 PS + 629 CS + 78 library) |
-| Unikalne kontenery VS w obu plikach | 4388 |
-| VS z INSTANCE_SKINNING_DATA | 3071 |
-| Bez tej semantyki, poza obecną ścieżką | 1317 |
-| Zweryfikowane dla odczytu palety | 2369 |
-| Brak pojedynczego raw SRV t10 | 682 |
-| Nieudowodnione wyrażenie adresu | 8 |
-| Nie wszystkie bieżące wiersze wpływają na SV_Position | 12 |
+| Shader_final.cache Containers | 20109 (14672 VS + 5437 PS) |
+| Staticshader_final.cache Containers | 906 (63 VS + 136 PS + 629 CS + 78 library) |
+| Unique VS containers in both files | 4388 |
+| VS from INSTANCE_SKINNING_DATA | 3071 |
+| Without this semantics, beyond the current path | 1317 |
+| Verified for palette reading | 2369 |
+| No single raw SRV t10 | 682 |
+| Unproven address expression | 8 |
+| Not all current lines affect SV_Position | 12 |
 
-3071 kandydatów zdeasemblowano Windows SDK DXC 10.0.22621.0; wszystkie
-wywołania zakończyły się poprawnie i HASH zgadzał się z wynikiem DXC.
+3071 candidates were de-assembled Windows SDK DXC 10.0.22621.0; all calls ended correctly and
+HASH agreed with the DXC result.
 
-### Warunki dopuszczenia
+### Conditions of authorisation
 
-Audyt kwalifikuje wyłącznie odczyt palety, nie pokrycie materiałów ani całą
-rekonstrukcję wierzchołków. Sprawdzono w IR:
+The audit only qualifies the reading of the palette, not covering the materials or the entire
+reconstruction of the vertices.
 
-1. VS deklaruje pojedynczy raw/byte SRV t10, tworzy jego bezpośredni handle
-   i używa rozpoznanych BufferLoad.i32. Ścieżki UAV/zapisów nie są dopuszczane.
-2. Identyfikatory loadInput wynikają z metadanych sygnatury, nie nazwy lub numeru
-   fizycznego rejestru. Rozróżnia się skin.x (bieżąca baza), skin.y (stride)
-   i skin.z (poprzednia baza). Poprzednie wiersze nie zastępują dowodu bieżących.
-3. Adresy znormalizowano w arytmetyce uint32: current/previous base + index*stride
-   + 0/16/32. W rozpoznanych rodzinach stride pochodzi z skin.y. Dla indeksów
-   bezpośrednich są to BLENDINDICES; dla przeliczanych dopuszczono zamkniętą
-   ścieżkę całkowitą z wejść BONEINDEX/BLENDINDICES i danych CBV, w tym bitcast
-   metadanych masek, Countbits, przesunięcia, select i IMax. Nieznany dostęp
-   do pamięci lub nierozpoznane wyrażenie nie staje się domyślnie poprawne.
-4. Każdy bieżący blok ma trzy wiersze spod offsetów 0, 16 i 32. Dodatkowy
-   przegląd 47433 instrukcji ładowania t10 potwierdził po cztery ekstrakcje
-   DWORD z bitcast do float; nie pomylono danych całkowitych z macierzami.
-5. Przepływ danych od wszystkich trzech bieżących wierszy do zapisu SV_Position
-   musi istnieć. Sam wpis w resource table lub użycie wyłącznie poprzedniej
-   palety/normalnych nie wystarcza. Nieznane przypadki pozostają poza katalogiem.
+1. VS declares a single raw/byte SRV t10, creates its direct trades and uses recognized
+   BufferLoad.i32. Reject paths that write to UAVs.
+2. LoadInput IDs are derived from signature metadata, not the name or physical registry
+   number. Distinguishes skin.x (current database), skin.y (stride) and skin.z (previous
+   database). Previous lines do not replace current proof.
+3. Addresses are standardized in uint32 arithmetic: current/previous base + index*stride
+   + 0/16/32. In recognized stride families comes from skin.y. For indexes
+   direct are BLENDINDICES; for the converted, the closed total path from the
+   BONEINDEX/BLENDINDICES inputs and CBV data, including bitcast metadata masks, Countbits,
+   offsets, select and IMax, has been allowed. Unknown memory access or unrecognized
+   expression does not become correct by default.
+4. Each current block has three rows under 0, 16 and 32 offsets. An additional review of the
+   47433 charging instructions t10 confirmed four DWORD extractions from bitcast to float; no
+   complete data was confused with the matrices.
+5. Data flow from all three current lines to write SV_Position must exist. The entry itself in
+   the resource table or the use of the previous palety/normalnych only is not sufficient.
+   Unknown cases remain outside the directory.
 
-Rodziny dopuszczone: 1262 VS z czterema bezpośrednimi indeksami, 988 z ośmioma
-oraz 119 z jednym indeksem przeliczanym, m.in. przez rank masek bitowych.
-Wszystkie dotychczasowe 67 VS spełniły warunki zbiorczego audytu. Rozszerzenie
-obejmuje zatem 2302 dodatkowe hashe, bez automatycznego dopuszczenia całego cache.
+Families allowed: 1262 VS with four direct indexes, 988 with eight and 119 with one index
+converted, among others by the morning of the bit masks. All existing 67 VS met the conditions
+of the collective audit. The extension therefore includes 2302 additional hashe, without
+automatic release of the entire cache.
 
-Obecne trzy blokujące VS są zweryfikowane:
+The current three VS blockers are verified:
 
-| VS | Bieżące/przeszłe ładowania wierszy | Indeksy |
+| VS | Current/Foreign Line Loading | Indexes |
 | --- | --- | --- |
-| 561b0b667147c6617339376c8fffaa0e | 24 / 24 | 8 bezpośrednich |
-| 80dfaee119dc993f08541842ff3df35e | 12 / 12 | 4 bezpośrednie |
-| a24e5c533c183fad37c07314026b3898 | 24 / 24 | 8 bezpośrednich |
+| 561b0b667147c6617339376c8fffaa0e | 24 / 24 | 8 direct |
+| 80dfaee119dc993f08541842ff3df35e | 12 / 12 | 4 direct |
+| a24e5c533c183fad37c07314026b3898 | 24 / 24 | 8 direct |
 
-### Integracja i ograniczenia
+### Integration and restrictions
 
-Istniejący PaletteVertexShaders w instance_mask.cpp zawiera 2369 posortowanych
-HASH identyfikatorów; binary_search zastępuje liniowe wyszukiwanie przy tworzeniu
-PSO. Nie dodano drugiej kopii katalogu ani runtime pobierania/kompilowania kodu.
-SHA256 katalogu (posortowane małe hex, jeden hash + LF na wiersz):
-`b9783dd626a8d928f8b3d424a40befe0771ad3b81f0909b7842b234f94b3f2ce`.
-Manifest zapisuje politykę audytu, liczby i sumy źródeł. Nie zawiera bytecode.
+Existing PaletteVertexShaders in instance_mask.cpp contains 2369 sorted HASH identifiers;
+binary_search replaces a linear search when creating PSO. No second copy of the folder or
+runtime of pobierania/kompilowania code has been added. SHA256 directory (sorted small hex,
+one hash + LF per row): `b9783dd626a8d928f8b3d424a40befe0771ad3b81f0909b7842b234f94b3f2ce`.
+Manifeste saves audit policy, number and sum of sources. It does not contain bytecode.
 
-Runtime nadal wymaga audytowanego VS, rzeczywistego IA uint4 na +48 w tym samym
-strumieniu co trzy float4 world, stride 64, znanego zasobu/stanu, t10 z właściwej
-sterty, poprawnego grafu i view/frame, fence/markera, pełnych bajtów palety/world
-oraz QS × właściwe inverse-bind. Budżety, retire, retry i odrzucanie przy błędzie
-nie zostały zmienione. Nie zwiększono whitelist ReadOnlyVs/ReadOnlyPs masek.
-Audyt VS nie znosi pomijania PS z UAV, blendingiem czy nieznanym stencil.
+Runtime still requires audited VS, a real IA unt4 on +48 in the same stream as the three
+float4 world, stride 64, known zasobu/stanu, t10 with the right stack, correct graph and
+view/frame, fence/markera, full bytes palety/world and QS × proper inverse-bind. Budgets,
+retrere, retry and rejection on error have not been changed. The Whitelist
+ReadOnlyVs/ReadOnlyPs mask has not been increased. The VS audit hates missing PS from UAV,
+blending or unknown stencil.
 
-Nowe ubranie używające dopuszczonego VS nie wymaga ręcznego dodania jego nazwy.
-Nowy VS z moda lub aktualizacji nadal może wymagać osobnego audytu; nie obiecujemy
-obsługi nieznanych shaderów ani wszystkich przyszłych wersji gry. Statyczny audyt
-nie potwierdza właściwego layoutu/stanu każdego rzeczywistego drawu.
+New VS-approved clothes do not require manually adding its name. A new VS with mod or
+upgrade may still require separate audit; we do not promise to operate unknown shaders or all
+future versions of the game. A static audit does not confirm the correct layoutu/stanu of each
+actual draw.
 
-Wydanie: kolektor 0.22.0, host cvdc.17; skinning API 5, JSON23, build ABI 2,
-mask API 6 i owner API 1 bez zmian. W grze sprawdzić sceny z odzieżą, głowami,
-włosami/dodatkami i ruchem. Dotychczasowe 15 odrzuceń powinno przejść bramkę
-VS; dalsze kontrole mogą nadal odrzucić nieobsługiwany layout lub stan i muszą
-zachować dokładny powód. Konflikt transformacji akcesorium pozostaje osobny.
+Edition: collector 0.22.0, host cvdc.17; skinning API 5, JSON23, build ABI 2, mask API 6 and
+Owner API 1 unchanged. In the game, check scenes with clothing, head, hair/additions and
+movement. The former 15 rejects should pass the VS goal; further checks may still reject
+unsupported layout or condition and must retain the exact reason. The conflict of accession
+transformation remains separate.
 
-Weryfikacja lokalna 2026-11-12: Debug i Release x64 zbudowano przez istniejącą
-solucję Visual Studio. Sprawdzono sortowanie/unikalność i sumę 2369 wpisów
-z manifestem, obecność trzech wymaganych VS, CRC ZIP, oba DLL PE x64 oraz ich
-zgodność z Release. Paczka ma sześć oczekiwanych plików i manifest audytu,
-bez bytecode/cache gry, deasemblacji, PDB, INI i logów. Pozostały wcześniejsze
-ostrzeżenia upstream C4996 u8path. Nie przeprowadzono próby 0.22.0 w grze.
-SHA256 paczki: `14817cec21cdae4e9c15af411708dfc12ec60cd66a9b62806b15712c8c54ae5c`.
-Usunięto robocze kontenery/deasemblacje/raporty audytu, staging CPack i ZIP 0.21.0;
-zachowano dane użytkownika oraz standardowe cache builda.
+Local verification 2026-11-12: Debug and Release x64 was built by the existing Visual Studio.
+Checked sortowanie/unikalnoZ and sum 2369 entries with manifesto, the presence of three
+required VS, CRC ZIP, both EP x64 and their compatibility with Release. The package has six
+expected files and audit manifest, without bytecode/cache games, deasemblation, PDB, INI and
+logs. Other previous upstream warnings C4996 u8path. No attempts were made to 0.22.0 in the
+game. SHA256 packages: `14817cec21cdae4e9c15af411708dfc12ec60cd66a9b62806b15712c8c54ae5c`.
+Removed the working kontenery/deasemblacje/raporty audit, staging CPack and ZIP 0.21.0; the
+user data and standard cache build have been preserved.
 
-### Wynik próby 0.22.0 — 2026-11-12, sesja 01:21:21
+### Test result 0.22.0 — 2026-11-12, session 01:21:21
 
-Przejrzano trzy kompletne capture JSON23: 01:22:36 (44 próbki), 01:23:33
-(78 próbek), 01:24:00 (283 próbki). Host potwierdza cvdc.17. Wszystkie 405
-próbek mają CPU status 1 / etap 9 i GPU verified_exact_palette_and_instance_world.
-Brak różnych słów palety, błędów world, odrzuceń admission, błędów resolve,
-niejednoznaczności i prób wymagających retry. Obie globalne flagi dowodu GPU
-mają true w zadeklarowanym zakresie eksportowanych próbek we wszystkich trzech
-capture. Nie rozszerzać tego na wszystkie materiały ani dokładność temporalną DLSS.
+Three complete JSON23 captures have been reviewed: 01:22:36 (44 samples), 01:23:33 (78
+samples), 01:24:00 (283 samples). Host confirms cvdc.17. All 405 samples have CPU status 1 /
+stage 9 and GPU verified_exact_palette_and_instance_world. There are no different words for
+palettes, world errors, resolve rejections, ambiguities and retry-required tests. Both global
+GPU ID flags have true in the declared range of exported samples in all three captures. Do not
+extend this to all material or temporal accuracy of DLSS.
 
-Trzy wcześniej blokujące VS rzeczywiście przechodzą pełną kontrolę runtime:
-561b0b667147c6617339376c8fffaa0e — 13 próbek; 80dfaee119dc993f08541842ff3df35e — 7;
-a24e5c533c183fad37c07314026b3898 — 1. Łącznie 21 potwierdzonych próbek.
-Nie tylko usunięto status unsupported: każda ma dokładne pełne porównanie GPU.
-Nie oznacza to runtime walidacji wszystkich 2369 wariantów katalogu.
+Three previously blocking VS actually undergo full runtime control:
+561b0b667147c6617339376c8fffaa0e — 13 samples; 80dfaee119dc993f08541842ff3df35e — 7;
+a24e5c533c183fad37c07314026b3898 — 1. Total 21 confirmed samples. Not only has the unsupported
+status removed: each has a complete GPU comparison. This does not mean a runtime validation of
+all 2369 variants of the directory.
 
-JSON zachowuje właściwe powiązania NPC/source component/rig, nazwy/rodziców,
-pełną domenę rigów, liczniki i null. Wszystkie dostępne pozycje checks[]
-zgadzają się z właściwą potwierdzoną kopią skinningu, bez domieszki CPU.
-W 84 zestawach checks jest 42 root, 27 face_rig i 15 rigów dodatkowych.
-Żaden zestaw nie zgłasza konfliktu nazwanych kości ani wykluczonej próbki GPU.
+JSON retains the correct links of NPC/source component/rig, nazwy/rodzic, the full domain of
+rigs, counters and nulls. All available check positions[] agree with the correct confirmed
+copy of skinning, without admixture of CPU. In 84 check sets are 42 root, 27 face_rig and 15
+extra rigs. No set reports a conflict of named bones or an excluded GPU sample.
 
-W przechwyceniach występuje odpowiednio 3, 11 i 28 widocznych NPC; wszyscy mają
-potwierdzone dostępne kości ciała. Osobny dynamiczny face_rig ma 3, 6 i 18 NPC.
-Pozostałe 15 wystąpień ma tylko zredukowany root (18 dostępnych kości), przy
-załadowanej i włączonej definicji face_rig, ale bez potwierdzonej obserwacji tego
-komponentu jako źródła skinningu. Jest to zgodne z możliwością uproszczonego
-renderowania/LOD, lecz same dane nie dowodzą konkretnego poziomu ani przyczyny.
-Definicja statyczna nie jest dynamiczną pozą twarzy i nie może jej uzupełnić.
-Przykład NPC 2002: face_rig/rig_5 załadowany, runtime source ID null; brak checks
-tego face_rig. Trzeba zachować jawny zakres/brak zamiast deklarować pełną twarz.
+In captures occurs appropriately 3, 11 i 28 visible NPC; all have confirmed available
+bones of the body. Separate dynamic face_rig has 3, 6 i 18 NPC. Other 15 only a reduced root
+(18 available bones), with the definition loaded and enabled face_rig, but without a confirmed
+observation of this component as a skinning source. This is consistent with the possibility of
+simplified renderowania/LOD, but the data alone do not prove a specific level or cause. The
+static definition is not a dynamic face pose and cannot be supplemented. Example of NPC 2002:
+face_rig/rig_5 loaded, runtime source ID null; no checks on this face_rigYou have to keep it.
+explicit scope or missing-data status instead of declaring a full face.
 
-Częściowe dane nadal są prawidłowo dostępne: NPC 1954 ma 23/71 kości root
-oraz 11/344 face_rig, bez konfliktu. NPC 2628 ma 61/71 root; wśród braków jest
-Head, mimo dostępnego osobnego face_rig 286 kości. Nie sklejać obu hierarchii
-po nazwie i nie dopisywać brakującego Head z reference pose.
+Partial data is still available correctly: NPC 1954 has 23/71 bones root and 11/344 face_rig,
+without conflict. NPC 2628 has 61/71 root; among the shortcomings is Head, despite the
+available separate face_rig 286 bones. Do not stick both hierarchy by name and do not add
+missing Head to the reference post.
 
-Przejrzano wizualnie wszystkie trzy pose_check na RGB po DLSS, w tym pieszych
-w ruchu i grupę wokół ogniska. Widoczne ciała i twarze pasują bez systematycznego
-przesunięcia. Punkty poza maską, np. przy zasłonięciu, nie są dowodem błędu pozy.
-Log kolektora nie zgłasza error/warning ani błędów zapisu. REDGraph ma znane
-ostrzeżenie publicznej subskrypcji mesh proxies 4096, bez wykazanego wpływu na
-te 405 poprawnych porównań.
+All three pose_checks on RGB after DLSS have been visually viewed, including pedestrians in
+motion and the group around the bonfire. Visible bodies and faces match without systematic
+shift. Points outside the mask, for example at the cover, are not proof of a pose error.
+Collector log does not report error/warning or write errors. REDGraph has a known warning to
+the public about the mesh proxy 4096, without the shown effect on these 405 correct
+comparisons.
 
-Wniosek: rozszerzenie katalogu skinningu jest potwierdzone w runtime dla
-zaobserwowanych wariantów. W tej serii nie odtworzono konfliktu world NPC 782
-z 0.21.0, ale kod wyznaczania transformacji nie został zmieniony: znane 5 mm
-różnicy czapka/ciało pozostaje do rozpoznania. Do domknięcia zakresu szkieletów
-trzeba też jawnie określić brak osobnej dynamicznej twarzy i częściowe kości,
-a nie utożsamiać globalnej flagi poprawnych próbek z pełną domeną wszystkich rigów.
-Nie zmieniano implementacji ani paczki w tej analizie; usunięto robocze podglądy.
+Conclusion: Extending the skinning directory is confirmed in runtime for observed variants. In
+this series, the world NPC conflict has not been restored. 782 z 0.21.0, but the
+transformation designation code has not been changed: known 5 mm difference czapka/ciaIt
+remains to be recognized. To close the range of skeletons you also need explicitly determine
+the absence of a separate dynamic face and partial bones, not identify the global flag of
+correct samples with the full domain of all rigs. No implementation or package has been
+changed in this analysis; working previews have been removed.
 
-## Rozpoznanie world rigu i siatek — propozycja, bez implementacji
+## Recognition of the world of rigs and nets — a proposal, without implementation
 
-Na prośbę użytkownika przeanalizowano różnicę czapki i ciała NPC 782 z capture
-2026-11-12_00-39-38_D1147B7C-4BA0-4208-9357-C710FDB21DA4. To propozycja zakresu
-do uzgodnienia; nie zmieniono kodu, API, manifestu ani nie zbudowano nowej paczki.
+At the user's request, the difference between the cap and body of NPC 782 with capture
+2026-11-12_00-39-38_D1147B7C-4BA0-4208-9357-C710FDB21DA4 was analysed. This is a range
+proposal to be agreed; no code, API, manifesto or new package was changed.
 
-### Potwierdzone obserwacje
+### Confirmed observations
 
-Neck1 i Head mają identyczne pełne QS w potwierdzonych próbkach GPU. Macierze
-3x3 world czapki, ciała i oczu są identyczne. Translacja czapki różni się o
-(+0.00411224365234375, -0.002838134765625, 0) m. Po odwróceniu wspólnego obrotu
-jest to około (+0.00000282434, +0.00499655392, 0) m: niemal 5 mm w lokalnym Y.
-Nie jest to argument za zwiększeniem progu konfliktu ani stałą korekcją 5 mm.
+Neck1 and Head have identical full QS in confirmed GPU samples. Matrixs 3x3 world caps, bodies
+and eyes are identical. The translation of the cap differs by (+0.00411224365234375,
+-0.002838134765625, 0) m. After turning the common rotation it is about (+0.00000282434,
++0.00499655392, 0) m: almost 5 mm in local Y. This is not an argument for increasing the
+conflict threshold nor constant correction of 5 mm.
 
-Zapisany world komponentu animowanego root 0f6239cf5d28b000 ma dokładnie tę
-samą pozycję co world ciała i oczu. Nie jest to dotąd dowód synchronizacji
-world źródła z rendererem: pole obserwowano przy Sample i ma status unverified.
-Czapka i ciało są GarmentSkinnedMeshComponent; oczy SkinnedMeshComponent.
-Wszystkie trzy mają potwierdzony ten sam rzeczywisty source component i rig_4.
-Źródło przesunięcia (lokalny offset/binding albo inne zdarzenie aktualizacji)
-nie zostało odczytane w starym capture. Nie przypisujemy mu semantyki na podstawie
-nazwy czapki, jej typu ani samej wartości 5 mm.
+The saved world component of the animated root 0f6239cf5d28b000 has exactly the same position
+as the world body and eyes. This is not yet proof of the synchronization of the world source
+with the renderer: the field was observed at Sample and has unverified status. The cap and
+body are GarmentSkinnedMeshComponent; eyes SkinnedMeshComponent. All three have the same
+actual source component and rig_4 confirmed. The transfer source (local offset/binding or
+other update event) was not read in the old cap. We do not assign semantics based on the hat
+name, its type or the 5 mm value.
 
-### Statyczne punkty integracji 2.5
+### Static integration points 2.5
 
-SDK IPlacedComponent ma parentTransform +90, localTransform +c0, worldTransform
-+e0. AnimatedComponent dziedziczy ten układ przez ISkinableComponent; istniejący
-source-dispatch 325580 identyfikuje źródło i iteruje jego runtime bindingi.
+SDK IPlacedComponent has parentTransform +90, localTransform +c0, worldTransform +e0.
+AnimatedComponent inherits this layout by ISkinableComponent; existing source-dispatch 325580
+identifies the source and iterates its runtime bindingi.
 
-Natywne 3281a4 bierze transform z komponentu +e0, buduje descriptor z pozycją,
-orientacją i jednostkową skalą, następnie wywołuje slot +298. W zwykłych
-Skinned/Garment odczytane vtable kierują na 328664, a w rozpoznanym Morph vtable
-30495b8 slot +240 też ma 3281a4, ale slot +298 jest bfc97c. Obie ścieżki mają
-przekazanie do 32d3bc; 32d400 kopiuje pozycję/orientację/skalę do komunikatu
-aktualizacji render proxy. Istnieją także alternatywne gałęzie 3dbbdc i cold paths:
-nie wolno uznać ich za obsłużone tylko na podstawie wspólnego punktu wejścia.
-To dowód statycznego przepływu danych, nie jeszcze walidacja nowego hooka runtime.
-Nowe rozpoznane punkty trafią do engine_250.hpp dopiero przy implementacji.
+Native 3281a4 reads the transform from component offset +e0, builds a descriptor
+with position, orientation, and unit scale, and calls slot +298. In the ordinary
+Skinned/Garment paths, the observed vtables route to 328664. In the identified
+Morph vtable 30495b8, slot +240 also contains 3281a4 and +298 contains bfc97c. Both
+paths forward to 32d3bc, and 32d400 copies position, orientation, and scale into
+the render-proxy update message. The alternative 3dbbdc branch and cold paths
+require their own validation. This is static data-flow evidence. Add new
+integration points to engine_250.hpp during implementation and validate the hook
+at runtime.
 
-### Proponowany sposób
+### Proposed method
 
-Rozdzielić world źródłowego komponentu animowanego (W_source) od rzeczywistego
-world konkretnej rysowanej siatki (W_mesh_GPU). W tej samej konwencji kolumnowej:
-P_skeleton_world = W_source * P_model; P_mesh_world = W_mesh_GPU * P_model.
-QS/mapowanie kontrolujemy w przestrzeni właściwego rigu, przed użyciem world
-poszczególnych ubrań. Ciało i głowa nadal zachowują odrębne źródła i rig_id.
+Keep the source animation component's world transform (W_source) separate from
+the actual world transform of the drawn mesh (W_mesh_GPU). The column convention
+is P_skeleton_world = W_source * P_model and P_mesh_world = W_mesh_GPU * P_model.
+Verify QS and mapping in the relevant rig's space before applying individual
+clothing world transforms. Body and head retain separate sources and rig_id values.
 
-W_source nie może być pozycją encji NPC, arbitralnie wybranego ciała, średnią
-world siatek ani późniejszym odczytem na wątku gry. Trzeba obserwować publikację
-transformacji do renderera, zachować jej wersję/identyfikator i powiązać ją
-z tą samą instancją/drawem, którego world jest już sprawdzany z GPU. Wiek palety
-QS oraz publikacji world może być różny; wybranie starszej palety nie uprawnia
-do wybrania world z chwili tej próbki ani do przypisania późniejszego world wstecz.
+W_source cannot be an NPC entity position, arbitraryly selected body, average world grid or
+later reading on the game's theme. You have to observe the publication of the transformation
+to the renderer, keep its version/identifier and link it to the same instance/draw that the
+world is already checked with the GPU. The age of the QS palette and the world publication may
+be different; choosing the older palette does not entitle you to choose the world from the
+moment of this sample or to assign the later world backwards.
 
-Dla obsługiwanej rzeczywistej ścieżki parentTransform/bindingu kopiować niezależne
-lokalne transformacje i identyfikatory powiązań między źródłem i skin targetem.
-Ich złożenie z W_source musi odtworzyć transformację faktycznie opublikowaną dla
-siatki i zweryfikowaną przez GPU, przy zachowaniu rozpoznanego pakowania float
-oraz fixed-point. Relatywna macierz policzona tylko jako inverse(W_source)*W_GPU
-może być pomiarem różnicy, ale nie dowodem pochodzenia ani poprawności world.
-Nie usuwać offsetu czapki z obrazu/maski ani nie wpisywać korekcji 0.005 na sztywno.
+For the supported actual parentTransform/bindingu path, copy the independent local
+transformations and identifiers between the source and skin target. Their folding with
+W_source must reproduce the transformation actually published for the grid and verified by
+GPU, while maintaining the recognized float packaging and fixed-point. A relative matrix
+counted only as inverse(W_source)*W_GPU can measure the difference, but not proof of origin or
+correctness of the world. Do not remove the offset cap from image or mask or enter the
+correction 0.005 rigidly.
 
-Jeśli nie rozpoznano bindingu, czasu publikacji lub wariantu transformacji,
-canonical world ma jawny status niepotwierdzony/null; poprawne obrazy, per-mesh
-world i dowód palety pozostają zachowane. Potwierdzenie GPU palety nie jest
-nowym potwierdzeniem W_source. Sprzeczność pozy model-space lub niezrekonstruowany
-world pozostaje błędem, bez uśredniania i zmiany dotychczasowej tolerancji.
+If you do not recognize binding, publication time or transformation variant, canonical world
+has explicit status niepotwierdzony/null; correct images, per-mesh world and palette proof
+remain preserved. GPU confirmation of the palette is not a new confirmation of W_source. The
+contradiction of model-space or unreconstituted world position remains a mistake, without
+averaging or altering the existing tolerance.
 
-### Proponowane pliki i kryteria
+### Proposed files and criteria
 
-- instance_owners.cpp/.hpp, engine_250.hpp: pasywna obserwacja źródła, bindingów
-  i przekazania transformacji; powiązanie z życiem proxy i istniejącym append/draw.
-- rg_host.h, host.cpp: wersjonowany kontrakt kopii world/source/mesh, statusów
-  i dowodu publikacji. Bez zmiany istniejącego ogólnego API innych klientów.
-- game_collector.cpp/.hpp: przypięcie faktycznych komponentów/bindingów i zasobów
-  na wątku gry; writer otrzymuje wyłącznie własne kopie. Bez Load/Fetch.
-- render_collector.cpp/.hpp: transport zamrożonej kopii i osobnych statusów dowodu
-  palety/world. Zachowanie limitów, timeout i retire.
-- capture.cpp: jeden szkielet model-space na source component/rig, world z W_source,
-  osobne per-mesh projekcje/offsety kontrolne, jawne braki. Bez sklejania rigów
-  po nazwach. Zachować dotychczasowe surowe dane.
-- Przy zatwierdzonej implementacji: rewizja/API hosta i schemat danych stosownie
-  do kontraktu, AGENTS.md, manifest oraz specyfikacja/dokumentacja.
+- instance_owners.cpp/.hpp, engine_250.hpp: passive observation of the source, bindings and
+  transformation transfer; connection to the life of the proxies and existing append/draw.
+- rg_host.h, host.cpp: Versed copy contract world/source/mesh, status and proof of
+  publication. Without changing the existing general API of other clients.
+- game_collector.cpp/.hpp: The actual components/bindings and resources are attached to the
+  game thread; the writer receives only his own copies. Without Load/Fetch.
+- render_collector.cpp/.hpp: transport of frozen copy and separate status of proof
+  palety/world. Limitation, timeout and retire.
+- capture.cpp: one model-space skeleton on source component/rig, world with W_source, separate
+  per-mesh projekcje/offsety control, explicit deficiencies. Without binding rigs by names.
+  Keep the current raw data.
+- With approved implementation: rewizja/API host and data schema according to contract,
+  AGENTS.md, manifesto and specyfikacja/dokumentacja.
 
-Kryterium próby: odtworzenie relacji source/binding/published mesh world/GPU bez
-zwiększenia tolerancji, poprawne ruchome NPC, nieidentyczny world akcesorium
-zachowany jako właściwość siatki, wspólne QS bez fałszywego konfliktu Neck1/Head.
-Brak takiego dowodu nie może zostać oznaczony jako rozwiązany tylko dlatego,
-że nakładka wygląda dobrze. Zakres ma obejmować działającą integrację i jedną
-paczkę, nie wyłącznie kolejny odczyt diagnostycznych adresów.
+Test criterion: reconstructing the source/binding/published mesh world/GPU relationship
+without increasing tolerance, correct moving NPC, non-identical world accessory preserved as
+grid property, common QS without false conflict Neck1/Head. The lack of such proof cannot be
+marked as solved simply because the cover looks good. The scope is to include working
+integration and one package, not only another reading of diagnostic addresses.
 
 
-## World szkieletu oddzielony od siatek — 0.23.0 / cvdc.18
+## Separating skeleton and mesh world transforms — 0.23.0 / cvdc.18
 
-Implementacja korzysta z istniejących plików. engine_250.hpp zawiera sprawdzone
-statycznie punkty nowej ścieżki 2.5; wymagają próby runtime:
+The implementation uses existing files. engine_250.hpp contains statically proven points of
+the new 2.5 path; they require runtime:
 
-- 32a844: natywna propagacja parent/child. TLS zachowuje kontekst przy rekursji.
-- 32a97d -> 93a638: setter dziecka, wyłącznie po udanym binding vtable+D8.
-  Wymagamy zgodnej referencji parentTransform+90 i pary child/binding w tablicy
-  rodzica +a0 (wpis 32 B, count +ac). Źródło musi być faktycznie zarejestrowanym,
-  przypiętym komponentem animowanym/rigiem, nie encją NPC ani nazwą komponentu.
-- 93a697 -> 32a758: oryginalne Compose. Kopiujemy niezależny local dziecka +c0,
-  world źródła +e0 i rzeczywisty wynik natywnego złożenia. Rozpoznany bezpośredni
-  binding musi zwrócić dokładnie source world (fixed position + quaternion).
-  Nie rekonstruujemy offsetu przez inverse(source)*mesh. Padding nie jest danymi.
-- 32d400: kopia oryginalnego payloadu publikacji proxy (world i unit scale).
-  Wynik Compose musi być identyczny z world dziecka i payloadem publikacji.
-- 2e78c20: faktyczny setter macierzy render proxy. Kopiujemy wejściowy payload
-  i wynikowe 48 B proxy+18. Dopasowanie obejmuje proxy, jego generację, komponent,
-  epoch i identyczne position/quaternion/scale. Równe publikacje są równoważne
-  tylko przy tym samym źródle, source world i lokalnym transformie; inaczej status
-  ambiguous_equal_publication_payloads. Nie wybieramy po QPC ani bliskości macierzy.
-- Append zamraża ostatni rzeczywiście odebrany wynik, o ile wszystkie 48 B proxy
-  nadal są identyczne. Dotychczasowy odczyt IA GPU musi potwierdzić ten sam world,
-  paletę, właściwe QS, graf, marker i fence. Wybór starszej wersji palety nie
-  podmienia world na późniejszy ani na world z czasu UpdateSkinning.
+- 32a844: native promotion of parent/child. TLS retains context in recursion.
+- 32a97d -> 93a638: setter of the child, only after successful binding vtable+D8. We require a
+  consistent referencing of parentTransform+90 and pair child/binding in the parent board +a0
+  (inscription 32 B, count +ac). The source must actually be a registered, attached component
+  of animowanym/rigiem, not an NPC or component name.
+- 93a697 -> 32a758: original Compose. We copy the child's independent local +c0, world source
+  +e0 and the actual result of the native composition. The recognized direct binding must
+  return exactly the source world (fixed position + quaternion). We do not reconstruct the
+  offset by inverse(source)*mesh. Padding is not data.
+- 32d400: a copy of the original payload of proxy publication (world and unit scale). Compose
+  score must be identical to the world of the child and payload of the publication.
+- 2e78c20: actual setter matrix render proxy. Copy input payload and output 48 B proxy+18.
+  Matching includes proxies, its generation, component, epoch and identical
+  position/quaternion/scale. Equal publications are only equivalent to the same source, source
+  world and local transformation; otherwise, the status of
+  ambiguous_equal_publication_payloads. We do not choose after QPC or the proximity of the
+  matrix.
+- The Append freezes the last actually received result, as long as all 48 B proxies are still
+  identical. The current reading of the IA GPU must confirm the same world, palette, proper QS,
+  graph, marker and function. The selection of the older version of the palette does not
+  replace the world to later or to the world from the time of UpdateSkinning.
 
-publication_sequence identyfikuje lokalny, równoważny dowód publikacji;
-consumption_sequence identyfikuje obserwację konkretnego wywołania settera.
-Nie są to silnikowe identyfikatory pakietu kolejki. Łączymy dokładne payloady,
-a nie adresy tymczasowych komunikatów. Nie rozstrzygamy między identycznymi
-payloadami, które prowadzą do różnych source world/local lub źródeł.
+publication_sequence identifies local equivalent proof of publication; consumption_sequence
+identifies the observation of a specific setter call. These are not engine IDs of the queue
+package. We combine accurate payloads rather than temporary message addresses. We do not
+resolve between identical payloads that lead to different sources of world/local or sources.
 
-Obsługiwany jest bezpośredni binding źródło -> skin target ze skalą jednostkową
-oraz publikacja przez 32d400. Slot/bone binding zwracający inny world, pośrednie
-łańcuchy, alternatywna publikacja i nierozpoznane układy pozostają jawnie
-nieobsługiwane. Nie deklarujemy pokrycia tych gałęzi na podstawie wspólnego
-settera. Brak world nie odrzuca poprawnych obrazów ani dowodu palety.
+Direct binding source -> skin target with unit scale and publication by 32d400 is supported.
+Slot/bone binding returns another world, intermediate chains, alternative publication and
+unrecognized layouts remain explicitly unsupported. We do not declare covering these branches
+on the basis of a common setter. No world rejects valid images or palette proof.
 
-API skinningu 6 dodaje własną kopię rg_skinning_world. JSON24 zachowuje
-proxy_world_at_append_3x4 i mesh_world_position/mesh_post_dlss_uv_depth, a osobno
-zapisuje skeleton_world, source/local fixed positions i quaterniony, status
-oraz numery publikacji/odbioru. world_position i overlay używają wyłącznie
-potwierdzonego source world; przy braku dowodu są null/niedostępne.
-Globalna skeleton_world_draw_link_verified jest niezależna od flag palety/QS.
-Kontrola pełnych QS wspólnych kości i dotychczasowe 1 mm w world nadal obowiązują.
-Nie zmieniono tolerancji palet ani shaderów, masek, włosów czy synchronizacji DLSS.
-Nowe rejestry mieszczą się w istniejącym CPU 64 MiB; overflow odrzuca capture.
-Anulowanie/nowe okno usuwa rejestry, bez pozostawiania wskaźników w kliencie.
+Skinning API 6 adds own copy rg_skinning_worldJSON24 preserves proxy_world_at_append_3x4 i
+mesh_world_position/mesh_post_dlss_uv_depthand saves separately skeleton_world, source/local
+fixed positions and quaternions, status and numbers publikacji/odbioru. world_position and
+overlay use only confirmed source world; in the absence of proof are null/niedostVulnerable.
+Global skeleton_world_draw_link_verified is independent of flags palety/QS. Full QS control of
+common bones and to date 1 mm in the world is still valid. No tolerances for palettes or
+shaders, masks, hair or DLSS sync have been changed. New registers are located in the existing
+CPU 64 MiB; overflow rejects capture. Anulowanie/nowe the window removes the records without
+leaving the indicators in the client.
 
-Istniejące przypięcia game_collector wystarczają: źródła/rigi trzyma kolektor,
-a child/binding podczas callbacku posiada natywny propagator. Nie tworzymy
-nowych uchwytów na workerze ani nie zmieniamy grafu/animacji/transformacji gry.
-Nowe hooki sprawdzają PE, 20 B prologów i wskazane callsites; niepełne założenie
-odłącza cały nowy zestaw i wyłącza canonical overlay, zachowując obrazy/palety.
+The existing game_collector connectors are sufficient: the sources and rigs holds the collector,
+and child/binding has a native propagator on callback. We do not create new handles on the
+worker nor change the graph, animation, or game transforms games. The new hooks check PE, 20 B prologs
+and indicated callsites; the incomplete setting disconnects the entire new set and disables
+the canonical overlay, retaining obrazy/palety.
 
-Próba do wykonania: NPC w czapce (w tym ruch/obrót), zwykłe ciało i bliska głowa.
-Wymagamy source world status 1 + GPU status 1, zachowanego różnego world siatki
-przy zgodnych QS i braku fałszywego konfliktu Neck1/Head. Inne statusy należy
-zinterpretować przed deklaracją zakończenia etapu. Nie wykonano tej próby w grze.
+Attempt to perform: NPC in cap (including motion and rotation), normal body and close head. We require
+source world status 1 + GPU status 1, preserved various world grids with compatible QS and no
+false conflict Neck1/Head. Other status should be interpreted before the stage is terminated.
+This attempt was not made in the game.
 
-### Weryfikacja wydania 0.23.0
+### 0.23.0 release verification
 
-Debug i Release z Visual Studio/MSBuild zakończone poprawnie. Sprawdzono lokalny
-PE: pięć prologów, trzy bezpośrednie callsites i slot +90 vtable render proxy.
-Konwencja quaternion -> world sprawdzona na historycznych danych NPC 782:
-maksymalna różnica współczynników 3x3 względem macierzy siatki = 1.63e-8.
-Nie jest to próba runtime nowych hooków ani dowód dla nowych capture.
+Debug and Release with Visual Studio/MSBuild completed correctly. Local PE tested: five
+prologues, three direct callsites and slot +90 vtable render proxy. Quaternion convention ->
+world tested on historical NPC data 782: maximum difference in 3x3 coefficients with respect
+to grid matrix = 1.63e-8. This is not a runtime attempt for new hooks or proof for new
+captures.
 
-ZIP ma sześć plików; każdy jest bajtowo zgodny z drzewem Release. Manifest:
-cvdc.18 / skinning API 6 / mask API 6 / owner API 1 / build ABI 2.
+ZIP has six files; each is byte-compatible with the Release tree. Manifesto: cvdc.18 /
+skinning API 6 / API mask 6 / Owner API 1 / build ABI 2.
 CyberpunkVisionDataCollector-0.23.0.zip: 698647 B, SHA256
-4fa6cdb96dd2ea96f1d812a57b7720538394da0da97c53cb46128fac1f4eadfd.
-Usunięto starą paczkę 0.22.0; staging CPack zawiera tylko bieżącą wersję.
-Nie instalowano buildu do gry ani nie wykonywano próby F8.
+4fa6cdb96dd2ea96f1d812a57b7720538394da0da97c53cb46128fac1f4eadfd. Removed the old 0.22.0
+package; stagging CPack contains only the current version. No build for the game was installed
+or the F8 attempt was performed.
 
 
-## Naprawa crasha startowego — 0.23.1 / cvdc.19
+## Start Crash Repair — 0.23.1 / cvdc.19
 
-Raport z sesji 2026-11-12 02:34:00: access violation c0000005 w EXE+32d3ef,
-rcx=cccccccccc000000, jeszcze przed F8. Sender 32d3bc zapisuje handle w R10,
-wywołuje konstruktor 32d400, po czym używa [r10+8] jako odbiorcy kolejki.
-Natywny konstruktor nie zmienia R10. Detour C++ z 0.23.0 mógł go zmienić,
-ponieważ R10 jest volatile w standardowym Windows x64 ABI. Weryfikacja PE/prologu
-nie wykrywa tego rodzaju niezgodności. Przyczyna jest w nowym hooku kolektora.
+Report from 2026-11-12 session 02:34:00: access vibration c0000005 in EXE+32d3ef,
+rcx=cccccccccc000000, even before F8. Sender 32d3bc saves the work in R10, calls the designer
+32d400, then uses [r10+8] as the recipient of the queue. The native constructor does not
+change R10. Detour C++ with 0.23.0 could change it because R10 is volatile in standard Windows
+x64 ABI. The verification of PE/prologu does not detect this kind of incompatibility. It comes
+in a new collector's hook.
 
-Usunięto detour 32d400; obserwacja obejmuje cały sender 32d3bc o czterech
-argumentach. Natywny sender i konstruktor wykonują się razem w oryginalnym
-kodzie dokładnie raz, również bez aktywnego capture. Obserwacja kopiuje dane
-wejściowe sendera przed zakolejkowaniem (żeby uniknąć wyścigu z odbiorem).
-Prolog konstruktora i call 32d3e1 nadal są sprawdzane, bez modyfikacji helpera.
-To kopia payloadu wejściowego zweryfikowanego sendera, nie odczyt stosowego
-pakietu po wykonaniu konstruktora. Odbiór renderera nadal wymaga identyczności
-całego payloadu world/scale, właściwego proxy/generacji/epoch i jednoznacznego
-source world/local; append i GPU nadal sprawdzają rzeczywistą macierz instancji.
+The 32d400 detour was removed. Observation covers the complete four-argument
+sender 32d3bc. The native sender and constructor execute together exactly once in
+the original code, including when capture is inactive. Observation copies the
+sender inputs before enqueueing to avoid racing the receiver. The constructor
+prologue and call at 32d3e1 are still checked. The helper is preserved.
 
-Usunięto także globalny detour leaf Compose 32a758 (43 bezpośrednich callerów).
-Czysta funkcja składa własne kopie source world i child-local, a wynik musi
-być identyczny z world rzeczywistego dziecka i wejściem sendera. Ponownie
-kontrolujemy parentTransform, local, źródło i przypięty rig przy publikacji.
-Nie modyfikujemy animacji ani transformacji gry. Native call 93a697, prolog
-Compose i pozostałe kontrole pozostają sprawdzane. Nie zwiększono tolerancji.
+The evidence is the verified sender's input payload. The renderer receiver still
+requires the entire world/scale payload to match, along with the correct proxy,
+generation and epoch and unambiguous source world/local transforms. Append and GPU
+checks still verify the actual instance matrix.
 
-Zestaw ma teraz cztery hooki: propagator, setter dziecka, sender, setter proxy.
-Sprawdzono obu bezpośrednich callerów settera proxy (2ea4754 i 2ebe13c): stan
-potrzebny po call jest w nonvolatile RBX/RDI, bez zależności R10/R11/XMM volatile.
-Setter dziecka i propagator zawierają nieznane wywołania wirtualne; sender
-wywołuje wirtualną kolejkę, więc nie są leaf helperami z zawężonym clobber set.
-Zakładanie i odpinanie używa tych samych czterech RVA; brak starego detoura.
+The global detour leaf Compose 32a758 (43 direct callers) has also been removed. The clean
+function consists of its own source world and child-local copies, and the result must be
+identical to the world of the real child and the input of the sender. We again control the
+parentTransform, local, source and attached rig at the publication. We do not modify animation
+or transformation of the game. Native call 93a697, prolog Compose and other controls remain
+checked.
 
-Wydanie: 0.23.1 / cvdc.19, API i JSON24 bez zmian. Zachowujemy maski, włosy,
-shadery i dowód palet. Próba uruchomienia gry oraz F8 z nową paczką pozostaje
-po stronie użytkownika; nie uznajemy samej kompilacji za potwierdzenie naprawy runtime.
+The set now has four hooks: propagator, setter child, sender, setter proxy. Both direct setter
+proxy callers (2ea4754 and 2ebe13c) tested: the condition needed after call is in nonvolatile
+RBX/RDI, without the dependencies of R10/R11/XMM volatile. The setter child and the propagator
+contain unknown virtual calls; the sender triggers a virtual queue, so they are not leaf
+helpers with a narrowed clobber set.
 
-Weryfikacja wydania: Debug i Release zbudowane poprawnie; sześć plików ZIP
-zgodnych bajtowo z Release, manifest cvdc.19. Sprawdzono sześć prologów,
-pięć callsites oraz zgodność czterech punktów attach/detach. Nie ma już detourów
-konstruktora ani Compose. Nie uruchamiano gry; potrzebna nowa próba startu i F8.
+Release: 0.23.1 / cvdc.19, API and JSON24 unchanged. We keep masks, hair, shaders and palette
+proof. Trying to run the game and F8 with a new package stays on the user side; we do not
+consider the compilation itself as confirmation of the runtime repair.
 
-
-## Właściwy odbiór kolejki i zachowanie przyczyn — 0.23.2 / cvdc.20
-
-Cztery capture 0.23.1 z 2026-11-12 02:43:13/19/26/32 są complete, mają łącznie
-238/238 próbek z dokładnym dowodem GPU (paleta + world siatki) i zero potwierdzonych
-source world. Każda ma status8 mimo zerowych eventów publikacji i odbioru. Overlay
-zawiera wyłącznie biały kontur, bez cyjanowych szkieletów. Nie dowodzi to zgodności
-szkieletu ani rozwiązania konfliktu czapki. Crash startowy nie powtórzył się w tej sesji.
-
-Błąd integracji: obserwowaliśmy 2e78c20, osiągane przez Mesh vtable+90 -> 2e7795c
--> 2ea4714. Bieżąca kolejka używa 32daa0; call 32dbc6 wywołuje Mesh vtable+88
--> 29aa60 -> tail 29ab0d do 32be4c. Ten helper sam zapisuje proxy+18..44 i nie
-wywołuje 2e78c20. Należało zweryfikować rzeczywisty łańcuch kolejki, a nie tylko
-znaleźć dowolny zapis macierzy. Zera w JSON nie dowodzą braku publikacji: eksport
-numeru publikacji przechodzi przez rekord odbioru, którego tutaj nie było.
-
-Naprawa w istniejących plikach:
-- engine_250.hpp: receiver 29aa60, prolog 20 B, guard sześciobajtowego wywołania
-  wirtualnego +88, Mesh vtable i skoku do 32be4c. Nie hookujemy niskiego helpera,
-  konstruktora ani Compose. Znany caller kolejki wraca pod 32dbcc.
-- instance_owners.cpp: hook bool(proxy,bounds,descriptor), wszystkie trzy argumenty
-  oraz wynik oryginału są przekazywane bez zmian, dokładnie jeden call. Kopia
-  descriptor przed call, rzeczywisty proxy world po call. Bool nie jest dowodem
-  sukcesu provenance. Ledger/append/GPU sprawdzane nadal bez tolerowania różnic.
-- Wariant 32dbce -> 401290, z syntetycznym world wielu instancji i call +88 pod
-  40147f, pozostaje jawnie nieobsługiwany dla source world. Inni callerzy także.
-  Nawet identyczny payload nie promuje takiego odbioru do normalnej publikacji.
-- Brak wpisu odbioru ma status0. Odbiór bez dopasowanej publikacji ma status6
-  oraz numer odbioru. Błąd przy publikacji poza rozpoznanym bindingiem nie jest
-  już zastępowany pustym statusem work. Kontrola tożsamości w resolve działa
-  tylko na poprawnym dowodzie, zamiast przerabiać każdy brak na status8.
-- status8 = source identity changed; 10 = proxy world changed after consumption;
-  11 = conflicting world evidence between appends; 12 = read failed. Przejścia
-  append/resolve nie nadpisują wcześniejszych odrzuceń. observation_status jest
-  niezmienną przyczyną z odbioru (0, jeśli go nie obserwowano). Konflikt nie
-  ukrywa się przez zerowanie błędów ani wybór późniejszej wersji world.
-- rg_host.h/render_collector: skinning API7 nadaje dawnemu zarezerwowanemu polu
-  znaczenie observation_status; klient kopiuje je do własnych danych. JSON25
-  eksportuje oba statusy oraz null dla nieobecnych zdarzeń/source ID. Zachowujemy
-  source world, world siatek, projekcje kontrolne i pełny dowód palety.
-
-Nakładka nadal wymaga source world status1 ORAZ dokładnego dowodu GPU/prawidłowych
-QS i końcowego przypięcia komponentu/rigu. Nie zwiększono tolerancji, nie zmieniono
-maskowania, shaderów ani danych źródłowych. CPU64/GPU64 MiB, retire, fence, graf
-oraz warunki odrzucenia capture pozostają zachowane. Nie dodano nowych plików
-kodu ani testów. Wydanie 0.23.2 / cvdc.20 / skinning API7 / JSON25; mask6,
-owner1 i build ABI2 pozostają bez zmian. Poprawność runtime wymaga nowego F8.
-
-Weryfikacja wydania: Debug i Release poprawne; sześć plików ZIP zgodnych bajtowo
-z drzewem Release, manifest cvdc.20/API7. Kontrola sześciu prologów, obu callsites
-+88, vtable Mesh, tail-jump oraz tego samego zestawu attach/detach przeszła.
-Nie hookujemy Compose ani konstruktora; nie ma już hooka 2e78c20.
-ZIP: 699014 B, SHA256 56960e8aa272256c2228163f8552789f3850d332edf4f6a7ca045f9f256c32f0.
-Usunięto poprzedni ZIP 0.23.1; staging zawiera wyłącznie 0.23.2. Nie instalowano
-paczki do gry ani nie wykonano F8. Wymagane kolejne przechwycenia NPC w ruchu,
-czapek i bliskiej twarzy, z kontrolą status1 source world + GPU i nakładki.
+Debug and Release builds succeeded. The six ZIP files are byte-identical to the
+Release outputs, with manifest cvdc.19. Six prologues, five call sites, and the
+four matching attach/detach points were checked. The constructor and Compose
+detours have been removed. An in-game startup and F8 test are pending.
 
 
-## Obie drogi publikacji world — 0.23.3 / cvdc.21
+## Verified queue reception and preserved rejection reasons — 0.23.2 / cvdc.20
 
-Dwa capture 0.23.2 z 03:19:39/46 mają 179/179 dokładnych dowodów palety/world
-siatki GPU oraz 179 obserwacji odbioru +88, lecz każda ma status6: brak pasującej
-publikacji. Nakładki zawierają tylko białe kontury. Obserwacja odbioru i zachowanie
-statusu zostały potwierdzone tą próbą; source world pozostawał niepotwierdzony.
+Four capture 0.23.1 with 2026-11-12 02:43:13/19/26/32 are complete, have a total of 238/238
+samples with accurate GPU proof (paleta + world grid) and zero confirmed source world. Each
+has status8 despite zero publication and reception events. Overlay contains only white
+contours, without cyan skeletons. This does not prove the compatibility of the skeleton or
+resolution of the hat conflict.
 
-Rozpoznano pominięty sender 3dbbdc. Native 328664 wybiera go dla aktywnego
-skinned/garment z dostępnym obiektem skinningu i dodatnią liczbą wpisów (zależnie
-też od maski flag +12a); call 3286f4. Rozpoznany morph ma odpowiednik bfc9d9.
-Map 298860 zapisuje liczbę wpisów pod +112 obiektu skinningu; metoda 930fd0
-zwraca ją do deskryptora aktualizacji. Obserwowane próbki mają dodatnie palety
-oraz enabled=true. Nie zapisaliśmy flag wyboru sendera dla każdej starej próbki,
-więc nie przypisujemy retrospektywnie całej grupie konkretnej gałęzi runtime.
+Integration error: we observed 2e78c20, achieved by Mesh vtable+90 -> 2e7795c -> 2ea4714. The
+current queue uses 32daa0; call 32dbc6 calls Mesh vtable+88 -> 29aaa60 -> tail 29ab0d to
+32be4c. This helper himself writes the proxy+18..44 and does not call 2e78c20. It was
+necessary to verify the actual queue string, not only to find any matrix record. Z zero in
+JSON does not prove lack of publication: export of the publication number passes through the
+collection record which was not here.
 
-Oba sendery używają queue vtable+80, statycznie zidentyfikowanego handlera
-32c058. Zwykły komunikat ma proxy+0, world+10 i bounds+40; handler kopiuje world
-bez zmiany wartości pod +20 wpisu kolejki 128 B, a bounds pod +50. Receiver
-32dbc6 przekazuje queue+20 jako trzeci argument metody +88. Nie trzeba zwiększać
-tolerancji ani dopasowywać kwaternionu po błędzie. Przesunięcie offsetu struktury
-nie jest różnicą wartości payloadu. Drugi sender dodaje referencje w packet+8
-oraz +80, zachowując ten sam world/scale. Spany transformacji packet+60..78
-pozostają puste: ta droga publikacji nie jest syntetycznym wariantem wielu instancji.
+Repair in existing files:
+- engine_250.hpp: receiver 29aa60, prolog 20 B, guardian of a six-byte virtual call +88, Mesh
+  vtable and jump to 32be4c. We do not hook a low helper, builder or Compose. The known caller
+  queue returns at 32dbcc.
+- instance_owners.cpp: hook bool(proxy,bounds,descriptor), all three arguments and the
+  original result are passed unchanged, exactly one call. Copy descriptor before call, the
+  actual proxy world after call. Bool is not proof of the success of the provenance.
+  Ledger/append/GPU checked still without tolerating differences.
+- Variant 32dbce -> 401290, with a synthetic world of multiple instances and call +88 under
+  40147f, remains explicitly not supported for source world. Other callers also. Even
+  identical payload does not promote such reception for normal publication.
+- No reception entry has status0. The receipt without the corresponding publication has
+  status6 and the reception number. The publication error outside the recognized binding is no
+  longer replaced by an empty work status. The identity check in resolve only works on the
+  correct proof, instead of reworking every lack on the status8.
+- status8 = source identity changed; 10 = proxy world changed after consumption; 11 =
+  conflicting world evidence between applications; 12 = read failed. The crossings of
+  append/resolve do not overwrite previous rejections. observation_status is an unchanging
+  cause of reception (0 if not observed). The conflict is not hidden by zeroing errors or
+  selecting a subsequent version of the world.
+- rg_host.h/render_collector: skinning API7 gives the former reserved field the meaning of
+  observation_status; the client copies it to his own data. JSON25 exports both statuses and
+  null for absent events/source ID. We preserve source world, world grids, control projections
+  and full proof of the palette.
 
-Implementacja w istniejących instance_owners.cpp i engine_250.hpp:
-- drugi hook 3dbbdc i jego prolog 20 B; sprawdzenie obu callsites 3286f4/bfc9d9;
-- sygnatura sześciu argumentów, z piątym wskaźnikiem i szóstym bool na stosie;
-  wszystkie trafiają do oryginału dokładnie raz, bez zmiany. Caller używa stanu
-  nonvolatile; obserwujemy cały sender z wywołaniem wirtualnym kolejki, bez
-  detoura konstruktora ani niskiego helpera matematycznego;
-- oba sendery wywołują ObserveWorldPublication -> RecordWorldPublication przed
-  oryginałem. To zapobiega wyścigowi odbioru z dopiero późniejszą rejestracją;
-- wspólne kontrole parent binding/source rig/child-local/native Compose,
-  rzeczywistego world komponentu i unit scale. Nierozpoznany binding zachowuje
-  status4/3/5 zamiast uzyskiwać potwierdzenie przez sam wybór sendera;
-- ten sam ledger i dokładne position/quaternion/scale, proxy/generacja/component/
-  epoch, kontrola niejednoznaczności, frozen append i istniejący pełny dowód GPU;
-- referencje skinningu pozostają własnością silnika/kolejki. Nasz writer nie
-  dostaje wskaźników do dodatkowych zasobów. Budżety, anulowanie i retire bez zmian;
-- pięć hooków zakładanych/odpinanych wspólnie; niepełne założenie odłącza zestaw.
+The cover still requires source world status1 and accurate proof GPU/prawidQS and final
+attachment komponentu/rigu. Tolerance was not increased, masking, shaders and source data were
+not altered. CPU64/GPU64 MiB, retire, fence, graph and conditions for rejection of the capture
+remain intact. No new code files or tests have been added. 0.23.2 / cvdc.20 / skinning API7 /
+JSON25; mask6, owner1 and build ABI2 remain unchanged. Runtime correctness requires a new F8.
 
-Nie zmieniono tolerancji, kontroli QS, masek/włosów ani shaderów. API7 i JSON25
-bez zmian, ponieważ transport/source world nie zmienia kontraktu. Wydanie:
-0.23.3 / cvdc.21, mask6, owner1, build ABI2. Próba runtime ma potwierdzić numery
-publikacji ORAZ odbioru, source world status1 i GPU status1 dla nakładki. Samo
-zniknięcie status6 nie wystarcza: kolejne braki bindingu/Compose muszą pozostać jawne.
-
-Weryfikacja wydania: Debug oraz Release poprawne. Siedem prologów i sześć
-bezpośrednich callsites zgodne z lokalnym PE; ten sam zestaw pięciu hooków
-w attach/rollback/detach. Nie hookujemy konstruktora ani Compose. ZIP ma sześć
-plików zgodnych bajtowo z Release oraz manifest cvdc.21/API7.
-Rozmiar 699170 B; SHA256 4d9cfd54be9166889c8b3f5e7520041f185f3999b88de3888575f97c39e72505.
-Usunięto poprzednią paczkę 0.23.2; staging CPack zawiera tylko 0.23.3.
-Nie instalowano DLL do gry ani nie wykonano próby F8; wymagane kolejne capture.
-
-
-## Poprawki review: okna i faktyczne przyjęcie — 0.23.4 / cvdc.22
-
-Review wykazał dwa problemy: wynik starego odbioru mógł być zapisany po zmianie
-okna oraz ledger zawierał próby publikacji, które kolejka mogła pominąć.
-W 32c058 ścieżka 32c1eb -> 32c500 zwraca true bez rezerwacji wpisu. Pierwszy
-problem wymaga zamrożenia kontekstu, drugi dowodu konkretnego przyjęcia, a nie
-interpretacji bool ani zmiany tolerancji.
-
-Implementacja pozostaje w istniejących plikach. Sender obu wariantów tworzy
-wyłącznie prywatną, zagnieżdżalną kopię TLS WorldPublication. Przywołuje wszystkie
-argumenty oryginału dokładnie raz. Źródło, parent binding, local, Compose, world
-komponentu, rig i unit scale są sprawdzane przed skopiowaniem próby. Referencje
-skinningu nadal należą do silnika, a writer ich nie otrzymuje.
-
-Nowy hook obejmuje cały handler 32c058 (bool(this,packet)), bez patchowania
-atomowej instrukcji ani leaf helperów. Oryginał wykonuje się dokładnie raz,
-bez naszego mutexu. Kopiujemy przed nim: generację, właściciela, payload,
-nagłówek aktywnego bufora (lane +267ba4, count +267ba0, pointer/capacity pod
-+267b80 + lane*16), engine/host frame. Po powrocie oba nagłówki i frame muszą
-być zgodne, licznik nie może cofnąć się, a zakres obserwacji jest ograniczony.
-Nie ograniczamy po cichu liczby NPC ani rozmiaru bufora silnika do budżetu hosta.
-
-Spośród nowych indeksów wymagamy dokładnie jednego wpisu 128 B dla tego proxy,
-z identycznym world/scale, bounds (6 float, bez padding), obiema referencjami,
-flagą i pustym zakresem wielu instancji. Slot przechowuje world pod +20,
-bounds +50, referencje +8/+10, flagę +68, count +7c. Inne równoległe proxy nie
-mogą dostarczyć pasującego wpisu. Nakładanie wywołań dla TEGO SAMEGO proxy
-unieważnia identyfikację obu operacji; nie wybieramy najbliższego indeksu ani
-ostatniego licznika. Skipped/odrzucony/niejednoznaczny request nie tworzy dowodu.
-
-Ledger jest mapą konkretnych slotów. Znany receiver z return 32dbcc wskazuje
-slot przez descriptor-20h. Zamraża jego kopię przed wywołaniem oryginału,
-sprawdzając epoch/proxy/generację komponentu i cały payload. Znacznik consumed
-zapobiega ponownemu użyciu dowodu; przy nowym zapisie slot jest unieważniany
-przed publikacją nowego potwierdzenia. Guard native 32dd84 i 26117fc sprawdza
-protokół zerowania uchwytu proxy po odbiorze; nie hookujemy tych helperów.
-Nie ma globalnego wyszukiwania równych payloadów i dobierania późniejszych prób.
-
-Generacja world jest osobna od watch_epoch palety. Rośnie w ClearWorldEvidence,
-również przy wymianie skinning_sources w tym samym watch_epoch. Odbiór i handler
-kolejki kopiują ją na wejściu, kontrolują przed dopasowaniem i po oryginale.
-Callback starej generacji nie zapisuje wyniku ani nie dekrementuje stanu nowej.
-Aktywne callbacki handlera ORAZ odbioru są liczone przez krótki RAII scope, także przy unwind;
-po reset nie przyjmujemy dowodów, dopóki stare wywołania nie wyjdą naturalnie.
-Nie czekamy na nie aktywnie i nie zatrzymujemy silnika. Jest to także ochrona
-przed nieobserwowanym requestem sprzed włączenia nowego okna.
-
-Nakładające się odbiory/handler kolejki dla proxy mają status13
-(overlapping_world_queue_operations). Starszy kończący się callback nie może
-nadpisać nowszego wyniku. Właściciel jest sprawdzany ponownie po oryginale.
-Mapy i ich konserwatywny koszt node/bucket mieszczą się w CPU64 MiB; overflow
-odrzuca capture. Rekordy ze znacznikiem consumed pozostają rozliczone do reset,
-a ponowne użycie tego samego klucza nie jest naliczane jako kolejna alokacja.
-Zachowujemy pełne kontrole palety/QS/GPU, frozen append, retire i limity GPU.
-
-### Ponowny review
-
-Przeanalizowano ścieżki: true bez alokacji; false przy braku miejsca w kolejce;
-nowy wpis; cudze równoległe proxy; dwa równoległe wywołania tego samego proxy;
-zmianę lane/nagłówka/frame; reset przed/po zamrożeniu odbioru; zmianę rejestracji
-źródeł bez nowego watch_epoch; ponowne użycie slotu; spóźniony stary callback;
-wyczerpanie budżetu. Przy niejednoznaczności brak proof, bez fallbacku lub
-zwiększania tolerancji. Podczas review dodano osobną generację world oraz
-naturalne drenowanie callbacków, żeby objąć reset skinning_sources i callbacki
-rozpoczęte przed włączeniem obserwacji. Sprawdzono rozmiary/offsety struktur,
-argumenty 4/6/2/3 oraz ten sam zestaw sześciu hooków attach/rollback/detach.
-
-Guardy PE obejmują nowy handler, rezerwację atomic xadd, branch skip, wywołania
-obu senderów przez slot80, receiver slot88, cleanup/swap i wcześniejsze prologi.
-Nie dodano assemblera, narzędzi ani plików testowych. API7/JSON25 pozostają
-zgodne; publication_sequence identyfikuje teraz potwierdzone przyjęcie (zgodnie
-z intencją kontraktu), bez eksportu adresów wpisów. Wydanie 0.23.4/cvdc.22.
-Nie wykonano próby w grze; statyczny review nie zastępuje runtime F8.
-
-Weryfikacja wydania: finalne Debug i Release zbudowane poprawnie. 16 guardów
-prologów/protokołu porównano z lokalnym EXE; sześć hooków ma identyczny zestaw
-attach/rollback/detach. Kod maszynowy Release zachowuje caller return address
-przy wejściu do receivera oraz bool oryginału przez destructor scope; queue
-handler ma dwa argumenty. Ponowny statyczny review zamknął wskazane P1/P2,
-z ochroną resetu źródeł i obu rodzajów aktywnych callbacków. Nie jest to
-potwierdzenie braku błędów runtime ani zakończenie walidacji szkieletu.
-ZIP: 703171 B, sześć plików identycznych z Release, manifest
-cvdc.22/API7. SHA256 1d6d347462eb6eac1966771d3bded9e58724da6c1a6312f7a41efe49452c813a.
-Usunięto poprzedni ZIP 0.23.3; CPack staging zawiera tylko bieżące wydanie.
-Nie instalowano paczki do gry i nie wykonano F8.
+Verification of the release: Debug and Release correct; six ZIP files according to the Byte
+Release tree, manifest cvdc.20/API7. Control of six prologues, both callsite +88, vtable Mesh,
+tail-jump and the same attach/detach set have passed. We do not hook Compose or builder; there
+is no hook 2e78c20 anymore. ZIP: 699014 B, SHA256
+56960e8aa272256c2228163f8552789f3850d332edf4f6a7ca045f9f256c32f0. The previous ZIP 0.23.1 has
+been removed; staging contains only 0.23.2. No package for the game was installed or the F8.
+Required subsequent NPC captures in motion, caps and close face, with status control1
+source world + GPU and cover.
 
 
-## Runtime attachment i obie aktualizacje world — 0.24.0 / cvdc.23
+## Both ways of publishing world — 0.23.3 / cvdc.21
 
-Dwa capture 0.23.4 z 2026-11-14 01:49: 203/203 dokładnych dowodów palety GPU
-oraz world siatki, ale 203/203 world status4. Publikacja i odbiór istniały,
-source world było null. Stare dane nie pozwalają przypisać callera każdej próbki.
+Two capture 0.23.2 with 03:19:39/46 have 179/179 with accurate evidence palety/world with GPU
+grid and 179 with receiving observations +88, but each has status6: no matching publication.
+The caps contain only white contours. The observation of reception and status behavior were
+confirmed by this attempt; the source world remained unconfirmed.
 
-Rozpoznanie lokalnego PE 2.5:
-- 329460 wywołuje resolver attachmentu (slot d8) i 329890. Druga funkcja składa
-  wynik z local +c0, zapisuje world +e0 i publikuje przez slot240 PRZED 32a844.
-  Stara obserwacja ograniczona do ChildWorld/TLS propagatora tego nie obejmowała.
-- parentTransform +90 jest definicją entITransformBinding, nie runtime
-  attachmentem. Porównanie jej uchwytu z runtime obiektem tablicy dzieci było błędne.
+The previously missed sender 3dbbdc was identified. Native 328664 selects it for
+an active skinned/garment object with an available skinning object and positive
+entry count, subject also to the flag mask at +12a. The call is at 3286f4. The
+identified morph path uses bfc9d9. Map 298860 writes the entry count at skinning
+object offset +112. Method 930fd0 returns it to the update descriptor. The
+observed samples have positive palettes and enabled=true. Sender-selection flags
+were not recorded for every historical sample, so the exact runtime branch of
+that group is unresolved.
 
-Usunięto hook propagatora; obserwowane są całe 329890 i 93a638. Przygotowanie
-odbywa się wyłącznie dla encji obserwowanych NPC. Native 405ab8/4056c8 wybiera
-ITransformAttachment w przychodzącej części tablicy attachments +70, do uint16
-+80; pełny count +7c i capacity +78 są sprawdzane przed i po odczycie. Wymagany
-jest jeden wpis attachmentu tożsamego z faktycznym wywołaniem, zgodny destination +40 i ważne weak
-kontrolery. RTTI rozpoznaje łańcuch rodziców +10 do typu z globalnego 3bc2ec0.
-GetType dekodujemy jako leaf mov rax,[rip+disp32]; ret, bez wywołania obcego kodu.
-Konstruktor 202fcc kopiuje weak source +30/+38 oraz destination +40/+48.
-HardAttachment 3614618 / resolver 32b100 kopiuje source world +e0/+f0.
-SlotAttachment 3030580 / 329a20 używa indeksu +58 i 32a4d4; jego równy wynik
-nie dowodzi direct bindingu. Slot (21) i nieznany layout (22) są niedostępne.
+Both senders usequeue vtable+80, statically identified handler 32c058. Normal message has
+proxy+0, world+10 i bounds+40; the dealer copies the world without changing the value under
++20 queue entries 128 B, a bounce pod +50Receiver 32dbc6 transmits queue+20 as the third
+argument of method +88There is no need to increase tolerance or match the quarterboard after
+the error. Moving offset structure is not a difference in payload value. The second sender
+adds references in package+8 and +80, keeping the same world/scale. Spany transformation
+pack+60..78 remain empty: this publication route is not a synthetic variant of many instances.
 
-Dowód tożsamości nie opiera się na podobieństwie world. Windows x64
-RtlCaptureContext/RtlVirtualUnwind odtwarzają audytowany caller i nieulotne
-rejestry, bez zmiany stosu, breakpointów i hooka wspólnego resolvera:
-- 32a97d -> 93a638: attachment [RBP-30], source RDI, child [RBP-40], output RBP-20;
-- 3296cd -> 329890: rekord 40 B w RDI: child +0, source +10, attachment +18,
-  output RBP-20;
-- 402a13 i 29b2fdd: attachment RDI, child RBX, source [RSI], output RSP+30;
-- 92fc4a: attachment RBX, child RDI, source [RSI], output RSP+30;
+Implementation in existing instance_owners.cpp and engine_250.hpp:
+- the second hook 3dbbdc and its prologue 20 B; the verification of both callsite
+  3286f4/bfc9d9;
+- a signature of six arguments, with the fifth pointer and sixth boom on the stack; all go to
+  the original exactly once, without changing. Caller uses the state of nonvolatile; we
+  observe the entire sender with the calling of a virtual queue, without the designer's detour
+  or a low mathematical helper;
+- both senders trigger ObserveWorldPublication -> RecordWorldPublication before the original.
+  This prevents the pick-up race with only later registration;
+- common controls of the parent binding/source rig/child-local/native Compose, the actual
+  world component and unit scale. Unrecognized binding preserves status4/3/5 instead of
+  getting confirmation by the same selection of the sender;
+- the same ledger and accurate position/quaternion/scale, proxy/generation/component/ epoch,
+  ambiguity control, frozen appendix and existing full GPU proof;
+- skinning references remain owned by silnika/kolejki. Our writer does not get indicators for
+  additional resources. Budgets, cancellations and retire unchanged;
+- five hooks assumed/unhooked together; incomplete setting unplugs the set.
+
+The tolerance, QS control, mask or hair behavior or shaders have not been changed. API7 and JSON25
+unchanged because transport/source world does not change the contract. Release: 0.23.3 /
+cvdc.21, mask6, owner1, build ABI2. The runtime attempt is to confirm publication and
+reception numbers, source world status1 and GPU status1 for the cover. The status6
+disappearance itself is not enough: the subsequent shortcomings of bindingu/Compose must
+remain explicit.
+
+Verification of the release: Debug and Release correct. Seven prologues and six direct
+callsites according to local PE; the same set of five hooks in attach/rollback/detach. We do
+not hook a constructor or Compose. ZIP has six files byte-compatible with Release and manifest
+cvdc.21/API7. Size 699170 B; SHA256
+4d9cfd54be9166889c8b3f5e7520041f185f3999b88de3888575f97c39e72505. Removed the previous package
+0.23.2; staging CPack contains only 0.23.3. No DLL was installed for the game nor any F8
+attempts were made; further capture required.
+
+
+## Review fixes for observation windows and actual enqueue — 0.23.4 / cvdc.22
+
+The review showed two problems: the result of the old pickup could have been saved after the
+window was changed and the Ledger included attempts to publish which queue could have missed.
+In 32c058 path 32c1eb -> 32c500 returns true without booking an entry. The first problem
+requires a freeze of context, a second proof of a specific acceptance, not an interpretation
+of a bool or a change of tolerance.
+
+The implementation remains in existing files. Sender of both variants creates only a private
+nest copy of TLS WorldPublication. Recalls all arguments of the original exactly once. Source,
+parent binding, local, Compose, world component, rig and unit scale are checked before copying
+the sample. The skinning references still belong to the engine and the writer does not receive
+them.
+
+The new hook includes the entire 32c058 (bool(this,packet)) carrier, with no atomic manual or
+left helper. The original is done exactly once, without our mutex. We copy before it:
+generation, owner, payload, active buffer header (lane +267ba4, count +267ba0,
+pointer/capacity under +267b80 + lane*16), engine/host frame. After the return both headers
+and frame must be consistent, the counter cannot go back, and the range of observation is
+limited. We do not reduce silently the number of NPCs or the size of the engine buffer to the
+host budget.
+
+Of the new indexes we require exactly one entry of 128 B for this proxy, with identical
+world/scale, bounds (6 float, without padding), both references, flag and empty range of
+multiple instances. Slot stores the world under +20, bounds +50, references +8/+10, flag +68,
+count +7c. Other parallel proxy can not provide a matching entry. Applying calls for this
+SAMego proxy invalidates the identification of both operations; we do not select the nearest
+index or the last counter. Skipped/odrzucony/niejednoznaczny request does not provide proof.
+
+Ledger is a map of specific slots. Known receiver with return 32dbcc indicates slot by the
+descriptor-20h. Freezes its copy before calling the original, checking the
+epoch/proxy/generation component and the entire payload. Marker consumed prevents the re-use of
+the proof; with the new slot recording it is invalidated before the publication of the new
+confirmation. Guard native 32dd84 and 26117fc checks the protocol to zero the proxy handle
+after receiving; we do not hook these helpers. There is no global search for equal payloads and
+select later attempts.
+
+The generation of the world is separate from the watch_epoch palettes. It grows in
+ClearWorldEvidence, also when replacing skinning_sources in the same watch_epoch. The pick-up
+and handler of the queue copy it at the input, control it before the match and after the
+original. The recall of the old generation does not save the result or decrement the state of
+the new one. Active callbacks and pickups are counted by a short RAII scope, also at unwind;
+after reset we do not accept the evidence until the old calls come out naturally. We do not
+wait for them actively and do not stop the engine. It is also a protection from an unobserved
+request before the new window is activated.
+
+Overlaying odbiory/handler queues for proxies have status13
+(overlapping_world_queue_operations). The senior ending callback cannot overwrite the newer
+result. The owner is rechecked after the original. Maps and their conservative cost
+node/bucket are included in the CPU64 MiB; overflow rejects the capture. Records with marker
+consumed remain settled for reset, and the reuse of the same key is not counted as another
+allocation. We retain full control of palety/QS/GPU, frozen append, retire and GPU limits.
+
+### Review
+
+Tracks were analyzed: true without allocation; false with no queue space; new entry; parallel
+proxy; two parallel calls of the same proxy; change lane, header, or frame; reset before or after
+freezing; change of source registration without new watch_epoch; reuse of slot; late old
+callback; budget exhaustion. With ambiguity no proof, no fallback or increasing tolerance.
+During the review, a separate generation of world and natural callback drainage were added to
+cover the reset of skinning_sources and callbacks started before the observation was started.
+rozmiary/offsety structures, arguments 4/6/2/3 and the same set of six attach/rollback/detach.
+hooks were tested.
+
+PE guards include a new handler, a reservation of atomic xadd, branch skip, calling both
+senders via slot80, receiver slot88, cleanup/swap and previous prologs. No assembler, tools or
+test files added. API7/JSON25 remain compatible; publication_sequence now identifies confirmed
+acceptance (according to contract intent), without exporting entries addresses. Release of
+0.23.4/cvdc.22. No trial in the game; static review does not replace runtime F8.
+
+Release verification: final Debug and Release built correctly. 16 Prologue/protocol guardians
+were compared to local EXE; six hooks have an identical set attach/rollback/detach. Machine
+code Release retains caller return address at the entrance to the receiver and the boot of the
+original by the destroyer view; queue handler has two arguments. A restatic review closed the
+indicated P1/P2, with the protection of the source reset and both types of active callbacks.
+This is not a confirmation of the lack of runtime errors or the completion of validation of
+the skeleton. ZIP: 703171 B, six files identical to Release, manifesto cvdc.22/API7. SHA256
+1d6d347462eb6eac1966771d3bded9e58724da6c1a6312f7a41efe49452c813aPrevious ZIP removed 0.23.3;
+CPack staging contains only the current edition. No package was installed for the game and no
+F8.
+
+
+## Runtime attachment and both updates world — 0.24.0 / cvdc.23
+
+Two capture 0.23.4 with 2026-11-14 01:49: 203/203 with accurate evidence of the GPU palette and
+the grid world, but 203/203 world status4. Publication and reception existed, source world was
+null. Old data do not allow you to assign a caller to each sample.
+
+Identification of local PE 2.5:
+- 329460 calls resolver attachment (slot d8) and 329890. The second function consists of a
+  local +c0, saves the world +e0 and publishes by slot240 PRE 32a844. The old observation
+  limited to ChildWorld/TLS promoter did not include this.
+- ParentTransform +90 is a definition of entITransformBinding, not runtime attachment.
+  Comparison of its handle with the runtime object of the children's board was wrong.
+
+The hook propagator has been removed; the entire 329890 and 93a638. Preparation is performed
+only for the observed NPC. Native 405ab8/4056c8 select ITransformAttachment in the incoming
+part of the array attachments +70, to uint16 +80; full count +7c and capital +78 are checked
+before and after reading. One entry of the attachment identical to the actual call, compatible
+destination + is required40 and important week controllers. RTTI recognizes the parent chain
++10 to type from global 3bc2ec0. GetType decode as leaf mov rax,[rip+disp32]; ret, without
+calling a foreign code. Constructor 202fcc copy weak source +30/+38 and destination +40/+48.
+HardAttachment 3614618 / resolver 32b100 copy source world +e0/+f0. SlotAttachment 3030580 /
+329a20 uses index +58 and 32a4d4; its equal result does not prove direct binding. Slot (21)
+and unknown layout (22) are not available.
+
+The identity card is not based on the similarity of the world. Windows x64
+RtlCaptureContext/RtlVirtualUnwind play audited caller and nonvolatile records, without
+changing the stack, breakpoints and hook shared resolver:
+- 32a97d -> 93a638: attachment [RBP-30], source RDI, child [RBP-40], outlet RBP-20;
+- 3296cd -> 329890: 40 B record in RDI: child +0, source +10, attachment +18, outlet RBP-20;
+- 402a13 and 29b2fdd: RDI attachment, child RBX, source [RSI], output RSP+30;
+- 92fc4a: attachment RBX, child RDI, source [RSI], outlet RSP+30;
 - 246bdd2: attachment [RBP-30], source [RBP-40], child RBX, output RBP-20.
-Te wskaźniki muszą zgadzać się z konkretnym attachmentem i argumentem update.
-Unwind ma limit 24 ramek, granice stosu, monotoniczny RSP i osłonę SEH.
-Niepowodzenie daje 47, różne binding/source 48, różne child/output 49.
-329555 przekazuje root world bez resolvera: status46, bez zgadywania bindingu.
-2456f8c konstruuje jawny world: status14/path8. Inni callerzy: status14.
-Callsites, prologi, sloty resolverów i native helpery są kontrolowane z PE.
-Callerzy obu całych update nie wymagają dodatkowych volatile rejestrów po call;
-leaf constructor, Compose i resolver pozostają bez hooków.
+These indicators must agree with the specific attachment and update argument. Unwind has the
+limit of 24 frames, stack limits, monotonous RSPs and SEH cover. Failure gives 47, various
+binding/source 48, different child/output 49. 329555 passes root world without resolver:
+status46, no binding guesses. 2456f8c constructs explicit world: status14/path8. Other
+callers: status14. Callsites, prologs, resolver slots and native helpers are controlled with
+PE. Callers both updates do not require additional volatile registers after call; left
+constructor, Compose and resolver remain without hooki.
 
-Przed update kopiujemy przypięty source/rig, source world i child-local.
-Czyste Compose działa na własnych kopiach. Podczas synchronicznego sendera
-ponownie kontrolujemy attachment/listę, source/rig, wynik update, payload world
-i unit scale. Dalej obowiązuje dowód NOWEGO wpisu kolejki, odbioru, append,
-pełnej zgodności GPU world/palety i QS, grafu/markerów/fence. Bez aktywnego capture
-update przechodzi wprost do oryginału. Generacja/pasywne wygaszanie obejmują
-teraz update i oba sendery, nie tylko queue/receiver. Nie zmieniamy gry własnym
-mutexem wokół oryginalnego update ani nie odczytujemy późniejszego world wstecz.
+Before the update we copy the attached source/rig, source world and child-local. Clean Compose
+works on its own copies. During the synchronized sender we again control attachment/list,
+source/rig, update result, payload world and unit scale. The proof of the new queue entry,
+pickup, apend, full GPU compatibility world/palety and QS, grafu/marker/fence is still valid.
+Without the active capture update goes straight back to the original. Generation and passive
+extinction now includes updates and both senders, not only queue/receiver. We do not change
+the game with our own mutex around the original update nor read the later world back.
 
-API skinningu 8 dodaje update_path/binding_kind do rg_skinning_world. JSON26
-zachowuje te pola i szczegółowe statusy 14..49: caller/kontekst, brak attachmentu,
-odczyt/weak, destination/source/rig, slot/layout, resolver, quaternion, Compose,
-wynik native/publikacja, local/attachment/source zmienione, unit scale,
-epoch/generacja oraz dokładne niedopasowania sender->queue. Nowy kod nie emituje
-ogólnego status4. observation_status nadal zachowuje powód pierwotnego odbioru.
-Budżety sizeof obejmują większy dowód; limity CPU/GPU i overflow są bez zmian.
-Maski, włosy, shadery, obrazy i synchronizacja po DLSS nie zostały zmienione.
+API skinning 8 adds update_path/binding_kind to rg_skinning_world. JSON26 retains these fields
+and detailed statuses of 14.49: caller/context, no attachment, read or weak reference,
+destination/source/rig, slot/layout, resolver, quaternion, Compose, result native/publikacja,
+local/attachment/source modified, unit scale, epoch/generation and exact mismatches of
+sender->queue. The new code does not emit overall status4. observation_status still retains
+primary receipt reason. The sizeof budgets include greater proof; the limits of CPU/GPU and
+overflow are unchanged.
 
-Kompilacja i review nie potwierdzają runtime wszystkich bindingów ani zgodności
-z temporalną rekonstrukcją DLSS. Wymagana jest próba w grze z ruchem, czapką i głową.
+Compilation and review do not confirm the runtime of all bindings or compatibility with the
+temporal reconstruction of DLSS. An attempt is required in the game with movement, cap and
+head.
 
-Review 0.24.0: wiele różnych attachmentów nie powoduje odrzucenia. Tożsamość
-pochodzi z faktycznego callera, a nie z kolejności lub wartości world. Wymagany
-jest jeden zgodny wpis tego konkretnego attachmentu; jego duplikaty dają 43.
-Podczas publikacji ponownie sprawdzane są również source component ID i rig path.
+Review 0.24.0: Many different attachments do not cause rejection. The identity comes from the
+actual caller, not from the order or value of the world. One compatible entry of this
+particular attachment is required; its duplicates give 43. The source component ID and rig
+path are also checked during the publication.
 
 
-Weryfikacja wydania 0.24.0: kompilacja Debug i Release przez Visual Studio/MSBuild
-zakończona poprawnie. Ponowny ręczny review objął dobór faktycznego attachmentu,
-weak/source/rig, callsites i rejestry nieulotne, granice/niepowodzenie unwind,
-TLS przy zagnieżdżeniu, anulowanie/generacje, brak mutexu wokół update silnika,
-transport do końcowego JSON oraz niezmienione bramki GPU/nakładki.
-Sprawdzono 17 zestawów bajtów PE, 7 bezpośrednich callsites obu update i dwa
-sloty resolverów vtable. Ten sam zestaw sześciu hooków jest zakładany,
-wycofywany przy niepowodzeniu i odpinany; stary hook propagatora usunięto.
-ZIP zawiera sześć dozwolonych plików, bajtowo równych drzewu Release;
-manifest cvdc.23/API8. Rozmiar 706535 B; SHA256
-27d728247943100f8c8f070be1857a8a7e0b440891a31385aedeecc5dff97bcb.
-Usunięto poprzedni ZIP 0.23.4; CPack staging zawiera wyłącznie 0.24.0.
-Nie instalowano do gry, nie przeprowadzono próby F8 ani runtime unwind.
+Verification of issue 0.24.0: Debug and Release compilation by Visual Studio/MSBuild
+successfully completed. A re-manual review included the selection of the actual attachment,
+weak/source/rig, callsites and non-volatile records, granice/niepowodzenie unwind, TLS at
+nesting, anulowanie/generacje, no mutex around the engine update, transport to the final JSON
+and unchanged goal GPU/nakChecked. 17 PE sets of bytes, 7 direct callsites both update and two
+slots resolvers vtable. The same set of six hooks is assumed, withdrawn at failure and
+detached; the old hook propagator has been removed. ZIP contains six permitted files, byte
+equal to the Release tree; manifest cvdc.23/API8. Size 706535 B; SHA256
+27d728247943100f8c8f070be1857a8a7e0b440891a31385aedeecc5dff97bcbPrevious ZIP removed 0.23.4;
+CPack staging contains only 0.24.0No game was installed, no F8 or runtime unwind test was
+conducted.
 
 
-## Flagi attachmentu, dowód wybranego drawu i diagnostyka — 0.24.1 / cvdc.24
+## Attachment flags, evidence of selected drawing and diagnostics — 0.24.1 / cvdc.24
 
-Cztery capture 0.24.0 z 2026-11-14 03:01:43/52/58 i 03:02:03: 155/155 dokładnych
-palet GPU i world siatek, lecz 155/155 world status44, wszystkie path3/direct.
-Nie wystąpiło ponawianie GPU. Runtime potwierdził odczyt audytowanego callera,
-attachmentu i referencji source/destination; dalsze kontrole były niewykonywane.
-Nie mamy zapisanej wartości flag 0.24.0, więc sam status44 nie rozróżnia bitów.
+Four captures 0.24.0 with 2026-11-14 03:01:43/52/58 and 03:02:03: 155/155 with exact GPU
+palettes and world grids, but 155/155 world status44, all path3/direct. with no GPU
+refurbishment. Runtime confirmed the read-out of the audited caller, attachment and reference
+source/destination; further checks were not performed. We do not have the stored 0.24.0 flag
+value, so status44 does not distinguish bits.
 
-Filtr attachment+50 (bit3 wymagany, bit1 wykluczony) pochodzi z 403fd4,
-budującego cache rekurencyjnej propagacji. Nie jest uniwersalnym testem aktywności
-attachmentu. 329460 wywołuje resolver z konkretnego rekordu kolejki bez takiego
-veta. 32b100 dla rozpoznanego HardAttachment kopiuje source world i zwraca true.
-AA044c ustawia bit1 po 4056c8, AA0558 go kasuje; nie nazywamy bitów globalnym
-aktywne/nieaktywne. Nowe dopuszczenie opiera się na rzeczywistym wywołaniu
-resolvera i niezmienionych kontrolach callsite/attachment/source/child/output,
-RTTI/weak, źródła/rigu, pełnego world/Compose/local, unit scale i transportu GPU.
-Nie emituje status44, ale zachowuje bajt flag i sprawdza jego niezmienność w
-AttachmentStable. Nie obsługuje przez to slotów, nieznanych layoutów ani root
-update bez resolvera. Brak obserwacji flag zapisuje null, a nie domyślne zero.
+Attachment+ Filter50 (bit3 required, bit1 excluded) comes from 403fd4, building a cache of
+recursive propagation. It is not a universal test of attachment activity. 329460 calls
+resolver from a particular queue record without such a veta. 32b100 for the recognized
+HardAttachment copy source world and return true. AA044c sets bit1 after 4056c8, AA0558
+deletes it; we don't call global bits aktywne/nieaktywne. The new permit is based on the
+actual resolver call and unchanged controls callsite/attachment/source/child/output,
+RTTI/weak, source/rigu, full world/Compose/local, unit scale and transport GPU. It does not
+emit status44, but retains byte of flags and checks its invariability in AttachmentStableIt
+does not support slots, unknown layouts, or root update without resolver. No flag observation
+saves null rather than default zero.
 
-Review wykazał osobną lukę: PaletteEvidence zatrzymywało world pierwszej próby,
-mimo późniejszego nagrania kopii pod innym evidence_draw_id. Teraz po pierwszej
-udanej REJESTRACJI kopii zamrażamy certyfikat z append tego konkretnego drawu.
-Nie zmieniamy pierwszej, niezmiennej historii CPU ani początkowego world siatki.
-Nadal wymagane są fence/marker/graf, wszystkie bajty GPU palety/world i QS.
-Po nagraniu kopii nie ma następnej próby w celu ukrycia niezgodności.
-API sprawdza również zgodność world.evidence_draw_id z właściwym drawem kopii;
-niezgodność ma status50. Pierwszy odrzucony certyfikat nie znika: każda próba
-GPU zapisuje własny world_status, observation_status, path/kind, flagi oraz
-numery publikacji/odbioru. Ewentualny konflikt poprawnych certyfikatów source
-world i pełnych source/local transformów pozostaje trwały. Brak certyfikatu
-z innego drawu nie jest porównywany jako puste źródło i nie nadpisuje dowodu
-faktycznie nagranej kopii. Nie wybieramy world po najmniejszym błędzie ani QPC.
+The review showed a separate gap: PaletteEvidence stopped the world of the first attempt,
+despite later recording a copy under another evidence_draw_id. Now, after the first successful
+REGISTRATION of the copy, we freeze the certificate from the application of this particular
+drawing. We do not change the first, unchanged history of the CPU or the initial world of the
+grid. fence/marker/grafAll GPU Bytes palety/world and QS. After recording the copy there is no
+next attempt to hide the non-compliance. API also checks the compatibility of the
+world.evidence_draw_id with the correct drawing copy; non-compliance has status50. The first
+rejected certificate does not disappear: each GPU sample saves its own world_status,
+observation_status, path/kind, flags and numbers publikacji/odbioru. Any conflict of valid
+source world and full certificates source/local Transforms remain permanent. The lack of a
+certificate from another draft is not compared as an empty source and does not overwrite the
+proof of the actual recorded copy. We do not choose the world after the slightest error or
+QPC.
 
-API skinningu 9 rozszerza rg_skinning_world i rg_skinning_attempt. Wszelkie
-kopie i rejestry nadal wliczają sizeof do CPU 64 MiB; GPU budżet/retire bez zmian.
-JSON27 zastępuje niejednoznaczne incomplete trzema oddzielnymi informacjami:
-- sample_collection_incomplete: dotychczasowa niepełność zbierania próbek;
+The 9 skinning API extends rg_skinning_world and rg_skinning_attempt. All copies and records
+still include sizeof to the 64 MiB CPU; GPU budget/retire unchanged. JSON27 replaces the
+ambiguous incomplete with three separate information:
+- sample_collection_incomplete: sample collection incomplete to date;
 - exported_samples_world_verification: no_exported_samples / incomplete /
-  all_exported_samples_verified (wyłącznie zakres eksportowanych próbek);
-- skeleton_output_status: unavailable / available_for_confirmed_bones_only.
-Nie są to deklaracje pełnych szkieletów, wszystkich materiałów ani temporalnego
-GT DLSS. Źródłowe RGB/depth/maski, włosy/shadery i tolerancje bez zmian.
+  all_exported_samples_verified (only range of exported samples);
+- skeleton_output_status: Unavailable / available_for_confirmed_bones_only.
+These are not declarations of complete skeletons, all materials or temporal GT DLSS. Source
+RGB, depth, and masks, hair/shaders and tolerances unchanged.
 
-Nie dodano nowych hooków ani zależności. Sama kompilacja nie potwierdza runtime
-kontroli, które wcześniej były blokowane przez status44. Wymagana próba F8.
-
-
-Weryfikacja 0.24.1: kompilacje Debug i Release zakończone poprawnie.
-Ponowny ręczny review objął: źródło reguły flag vs rzeczywiste wywołanie,
-niezmienione kontrole identity/rig/Compose/GPU i tolerancje, wybór certyfikatu
-append przy nagraniu kopii, brak podmiany historii CPU/world siatki, trwałość
-konfliktów i pierwotnych przyczyn, brak ponowień po nagraniu, przekazanie nowych
-pól przez API9 do JSON27 oraz sizeof/budżety i retire przy anulowaniu.
-Nie dodano testów ani nowych hooków. ZIP ma sześć dozwolonych plików, identycznych
-bajtowo z Release, poprawny CRC i manifest cvdc.24/API9. Rozmiar 708520 B.
-SHA256 be08bf545b50453d7cba269d039ba630daaf3ae1520a4015081549c7cefeec60.
-Nie instalowano do gry i nie wykonywano F8 na 0.24.1; runtime po usunięciu
-błędnej bramki flag nadal wymaga sprawdzenia w grze.
+No new hooks or dependencies were added. The compilation itself does not confirm runtime
+controls that were previously blocked by status44. Required attempt F8.
 
 
-## Zakres odczytów skinningu — kolektor 0.24.2 / host cvdc.24 bez zmian
-
-W capture 0.24.1 z 2026-11-15 16:20:15 czterech widocznych NPC miało 10/10
-poprawnych eksportowanych próbek CPU/GPU/world. Główna scena zawierała też
-9 zakresów draw dla NPC 1088,1099,1110,1143,1157, poza obserwowanym zbiorem
-widocznych ID. UpdateSkin celowo ich nie odczytywał, ale OnOwnedDraw pytał o
-skinning_snapshot i jego RG_E_UNAVAILABLE ustawiał globalną flagę niepełności.
-
-Obecnie WatchNpcSkinning publikuje pod g_instanceMutex posortowany zbiór
-żądanych ID i rzeczywisty wynik rejestracji hosta. OnOwnedDraw sprawdza zakres
-przed zapytaniem do hosta. Range spoza zbioru nadal pozostaje w diagnostyce
-właścicieli i maskach, lecz nie powoduje błędu skinningu. Braki wewnątrz zbioru,
-nieudana rejestracja, konflikty world i limity pamięci nadal oznaczają niepełność.
-Zbiór zachowujemy przez final rearm i zmiany frustum; nie jest kopiowany z późniejszej
-maski. Stop/anulowanie zeruje zakres. Wynik klatki posiada własne ID i licznik,
-więc zwolnienie przypięć nie zmienia zapisywanego JSON. Bajty ID są liczone w
-budżecie kolektora. Cancellation cleanup po rejestracji przeniesiono poza mutex
-callbacku, ponieważ StopNpcSkinning także go blokuje; nie ma rekurencyjnego locku.
-
-JSON28 dodaje sample_collection_scope, sample_collection_npc_ids,
-watch_registration_result i skipped_out_of_scope_ranges. Nie zmieniono źródeł
-REDGraph, manifestu hosta, API9, masek, shaderów, source world, QS ani tolerancji.
-Regułę jakości klatek z pominiętymi postaciami/ciałami zapisano w specyfikacji
-i AGENTS. Aktualne ustalenie przypisuje kwalifikację do datasetu aplikacji Python;
-mod zachowuje kontrole techniczne i zapisuje materiał źródłowy z jawnymi brakami.
-Detekcja pominiętych obiektów i kwalifikacja offline nie są częścią tej poprawki.
+Verification 0.24.1: Debug and Release compilation successfully completed. A re-hand review
+included: the source of the flag rule vs the actual call, unchanged checks
+identity/rig/Compose/GPU and tolerances, selection of the application certificate when
+recording a copy, no history swap CPU/world grid, persistence of conflicts and primary causes,
+lack of re-recording, transfer of new fields via API9 to JSON27 and sizeof/budno tests or new
+hooks added. ZIP has six permitted files, identical byte to Release, correct CRC and manifest
+cvdc.24/API9. Size 708520 B. SHA256
+be08bf545b50453d7cba269d039ba630daaf3ae1520a4015081549c7cefeec60. Not installed in the game
+and not performed F8 on 0.24.1; runtime after removing the wrong flag goal still requires
+checking in the game.
 
 
-Weryfikacja 0.24.2: Debug i Release skompilowane przez Visual Studio/MSBuild.
-Ręczny review objął zgodność zakresu z argumentami rejestracji, zachowanie go
-przez rearm i reset klatki, brak zapytań spoza zbioru, zachowanie błędów rejestracji
-oraz odczytów wewnątrz zbioru, stop/anulowanie, brak rekurencyjnego locku i własne
-kopie ID w writerze. Nie dodano testów ani hooków. ZIP: sześć plików, poprawny CRC,
-identyczność z Release. DLL i manifest REDGraph są bajtowo identyczne z 0.24.1.
-Rozmiar 711328 B; SHA256 f44c477561635ee8f95ecda296af3b24bfebd3c6f5b765b3f972968398fb71c4.
-Nie uruchamiano gry i nie wykonywano próby F8 na 0.24.2. Docelowa kwalifikacja
-klatek z pominiętymi postaciami należy do przyszłej aplikacji Python; mod odpowiada
-za poprawność techniczną przechwycenia, a zapis nie jest akceptacją do datasetu.
+## Skinning readback scope — collector 0.24.2 / host cvdc.24 unchanged
+
+In the capture of 0.24.1 with 2026-11-15 16:20:15, four visible NPCs had 10/10 correct
+exported samples CPU/GPU/world. The main scene also included 9 draw ranges for NPC
+1088,1099,1110,1143,1157, except for the observed set of visible IDs. UpdateSkin deliberately
+did not read them, but OnOwnedDraw asked about skinning_snapshot and his RG_E_UNAVAILABLE set
+the global disability flag.
+
+Currently, WatchNpcSkinning publishes under g_instanceMutex a sorted set of requested IDs and
+the actual result of host registration. OnOwnedDraw checks the range before requesting to
+host. The range outside the set is still in the diagnostics of owners and masks, but does not
+cause a skinning error. The deficiencies inside the set, failed registration, world conflicts
+and memory limits still mean incompleteness. The set is kept by the final load and frustum
+changes; it is not copied from the later mask. Stop/anulowanie will zero the scope. The frame
+result has its own ID and counter, so the release of the pins does not change the saved JSON.
+The IDs are counted in the collector's budget. Cancelation cleanup after registration moved
+beyond the mutex callback because StopNpcSkinning also blocks it; there is no recursive lock.
+
+JSON28 adds sample_collection_scope, sample_collection_npc_ids, watch_registration_result i
+skipped_out_of_scope_rangesSources not changed REDGraph, host manifesto, API9, masks, shaders,
+source world, QS or tolerance. Quality rule frames with missing postaciami/ciaThe current
+setting assigns a qualification to the Python dataset; mod retains technical controls and
+saves source material with obvious shortcomings. Detection of omitted objects and offline
+qualification are not part of this amendment.
 
 
-## 0.25.0 — kamera GPU i wejście DLSS
-
-Host 0.6.0+cvdc.25, camera API 1, JSON29. Pola host/build-info dopisane na końcu;
-pozostałe API i tolerancje bez zmian. Kolektor wymaga dokładnego buildu/API.
-
-engine_blocks.cpp zachowuje BufferRef zapisu cb12 oraz pasywnie obserwuje
-publiczne eksporty Streamline. Podpięcie przy BaseInitialization i symetryczny
-detach obejmują SetConstants, SetTag i EvaluateFeature. Callsite SetConstants
-7eecb8 w engine_250.hpp zweryfikowano w lokalnym EXE 2.5. Nie hookujemy nowego
-leafa silnika i nie blokujemy oryginałów mutexem. Stałe/tagi są zamrażane przed
-Evaluate, a dopasowanie obejmuje token, viewport, frame/view, listę poleceń,
-rzeczywiste zasoby i extenty. Obserwacja jest ograniczona do wybranej klatki;
-nie nadpisują jej następne rendery podczas oczekiwania na GPU.
-
-Kontrakt publicznego x64 Constants: BaseStructure 32 B, projekcja +32,
-odwrotna +96, jitter +352, position +376, osie +388/+400/+412,
-near/far/FOV/aspect +424. Kontrolujemy GUID i wersje 1/2. Resource, ResourceTag
-oraz ViewportHandle mają oddzielne GUID/wersję 1. FrameToken jest wyłącznie
-kluczem tożsamości podczas wywołań; nie wywołujemy jego metod ani nie eksportujemy
-adresu. Źródła ABI: https://github.com/NVIDIA-RTX/Streamline/tree/main/include
-(sl_struct.h, sl_consts.h, sl_core_types.h, sl_core_api.h), bez aktualizacji SDK.
-SR feature=0, RR=1001; FG nie stanowi potwierdzenia upscalingu.
-
-instance_mask.cpp kopiuje 40 wierszy przez rzeczywisty deskryptor VS b1,
-rozwiązany ze znanej graphics root table/mapy CBV. Wymaga pełnego viewportu,
-znanego heap i zatwierdzonego grafu. Prywatny UAV/readback ma marker frame/draw;
-snapshot sprawdza fence. Po dispatch odtwarzamy graphics root, heaps, tabele
-oraz PSO. Zasoby/pipeline idą przez retire. Dwa committed buffers to 128 KiB,
-uwzględnione w kosztach maski. Nagrana kopia bez readback/markera odrzuca capture.
-
-Ponownie zdeasemblowano 2369 VS z obu przypiętych cache gry. 1650 miało
-bezpośredni łańcuch b1 rows 28..31 do czterech SV_Position. Dalsze prześledzenie
-xyz do odejmowania integer origin z row 38 i konwersji /131072 pozostawiło
-1048 wariantów. Kwalifikacja sprawdza faktyczny handle cb1, wspólne xyz oraz
-łańcuch fmul/fmad/fadd do StoreOutput, zamiast nazwy materiału/obecności rejestru.
-Posortowany katalog HASH i SHA256 kanonicznych hash+LF są w manifeście;
-źródła cache są wspólne z skinning_shader_audit. Bez dystrybucji bytecode/deasemblacji.
-
-render_collector.cpp porównuje pełną projekcję danych GPU/CPU z rzeczywistym
-origin, dla trzech głębokości i różnych x/y. Budżet wynika z float epsilon
-oraz kondycjonowania obliczenia, nie z dopasowania w pikselach. Weryfikuje
-też Streamline i jitter (clip +2*jx/w, -2*jy/h), bez szukania innego znaku.
-Dopiero pełny łańcuch dopuszcza projekcję Streamline bez jittera do post-DLSS.
-Braki pozostają w metadanych, bez fałszywej flagi verified.
-
-camera_check jest na RGB po DLSS. pose_check korzysta z nowej projekcji po jej
-potwierdzeniu. Depth/maska pozostają odwzorowaniem natywnym, a temporalnej
-zgodności każdego piksela DLSS nie deklarujemy. Zmiana nie implementuje Pythona.
-
-Dodatkowo tą samą kontrolą prześledzono pozostałe 2019 VS z obu cache:
-453 warianty statycznej/innej geometrii spełniły pełny kontrakt projekcji i origin.
-Końcowy katalog ma 1501 hashy (1048 ze zbioru skinningu + 453 pozostałe).
-Dowód kamery nie wymaga ID właściciela/NPC: UNKNOWN_OWNER jest dopuszczony
-wyłącznie dla odczytu kamery z audytowanego draw. Inne flagi, zerowy draw,
-nieznany viewport/binding i brak dowodu grafu pozostają blokadą. Nie zmienia to
-kwalifikacji właścicieli ani filtrów maski. Pozwala to uzyskać certyfikat również
-w kadrze bez NPC, jeśli użyto rozpoznanego VS sceny.
-
-Weryfikacja wydania 0.25.0: Debug i Release zbudowane MSVC 19.51 / CMake / Ninja.
-Review objął zgodność publicznego ABI i callsite, odtwarzanie stanu graphics,
-marker/fence, retire zasobów i pipeline, okno wybranej klatki, stałe/tagi sprzed
-Evaluate, zmianę wersji podczas wywołania, tożsamość listy/zasobów, zerowe drawy,
-nieznanych właścicieli i brak NPC oraz brak promowania niezweryfikowanej projekcji.
-Jednorazowo skompilowano rzeczywistą funkcję CameraJson i sparsowano jej wynik
-ścisłym parserem JSON dla trzech stanów, null/NaN/Inf i znaków specjalnych.
-Nie dodano stałych testów ani narzędzi. ZIP ma sześć plików, poprawny CRC,
-manifest i DLL bajtowo zgodne z Release. Pliki audytu i kontroli eksportera
-usunięto; pozostaje jeden ZIP 0.25.0. Nie uruchamiano gry i nie wykonano F8;
-przejście certyfikatów oraz nakładki po DLSS wymagają próby użytkownika.
-ZIP: 739720 B; SHA256 971ef4592e9e0acc71025442946423498c915a83aad84096d8ed43044be76099.
+Review 0.24.2: Debug and Release compiled by Visual Studio/MSBuild. Manual review included
+compatibility with registration arguments, behavior by reading and frame reset, lack of
+queries outside the set, preservation of registration errors and readings inside the set,
+stop/anulowanie, lack of recursive lock and own copy ID in the writer. No tests or hooks
+added. ZIP: six files, correct CRC, identity with Release. DLL and manifest REDGraph are byte
+identical to 0.24.1. Size of 711328 B; SHA256
+f44c477561635ee8f95ecda296af3b24bfebd3c6f5b765b3f972968398fb71c4. No games were started and no
+F8 attempts were performed on 0.24.2. The target frames qualification with the omitted
+characters belongs to the future Python application; mod is responsible for technical
+capture, and the recording is not accepted for the dataset.
 
 
-## 0.25.1 — historyczne podejście, zastąpione po review przez 0.25.2 — geometry depth i wejście ModifyDepth do DLSS
+## 0.25.0 — GPU camera and DLSS input
 
-Host cvdc.26 / camera API 2 / JSON30. Nowa funkcja camera_depth_snapshot jest
-na końcu tabeli; wcześniejsze funkcje i układy wejściowe pozostają. Nie zmieniono
-mask API 6, skinning API 9, owner API 1 ani tolerancji. Kolektor wymaga zgodnego
-hosta. Nowe identyfikatory/callsite i PS hash są w engine_250.hpp.
+Host 0.6.0+cvdc.25, camera API 1, JSON29. host/build-info fields added at the end; other APIs
+and tolerances unchanged. Collector requires exact buildu/API.
 
-Przyczyną 3/3 blokad 0.25.0 było porównanie różnych depth: zapis 61f178d4,
-DLSS debf0c27. Native 77e537 deklaruje debf0c27; 77f26d pobiera jego TextureRef,
-77f2e3 przekazuje do managera 228f210, tag przy 228f47b (internal 3 -> public
-BufferTypeDepth=0 przez 2290540) trafia do SetTag 2e818d9. Evaluate callsite
-228f815/return 228f81b jest teraz kontrolowany. Publiczne ABI nie wymaga nowego
-hooka silnika. Katalog node_shaders.csv upstream ma stare hashe: rzeczywisty
-cache 2.5 ma WeaponDepthCorrection e8544afe49d22533c310e38b5da3c9cc.
+engine_blocks.cpp retains the BufferRef record cb12 and passively watches public Streamline
+exports. The plug-in at BaseInitialization and symmetrical files include SetConstants, SetTag
+and EvaluateFeature. The callsite SetConstants 7eecb8 in engine_250.hpp has been verified in
+the local EXE 2.5. We do not hook a new engine leaf and do not block the originals with Mutex.
+Fixed/tags are frozen before Evaluate, and match includes token, viewport, frame/view, command
+list, actual resources and extensions. The observation is limited to the selected frame; they
+do not overwrite its next renderings while waiting for GPU.
 
-Audyt tego PS: jedyny Texture2D<float> t0, punktowy Load, depth<0.9f wraca
-bez zmiany; drugi wariant rekonstruuje głębię, m.in. przez cb1/cb12, i zapisuje
-SV_Depth. Nie ma podstaw do nazywania ModifiedDepth kopią identyczną bitowo.
-Granica float32(0.9) pochodzi z porównania w shaderze. Nie poszerzamy tolerancji.
-Deasemblacji i shaderów gry nie dystrybuujemy.
+Public contract x64 Constants: BaseStructure 32 B, projection +32, reverse +96, jitter +352,
+position +376, Axles +388/+400/+412, near/far/FOV/aspect +424We control GUID and versions 1/2.
+Resource, ResourceTag and ViewportHandle have separate GUID and version 1. FrameToken is only the
+key of identity when calling; we do not call its methods or export the address. ABI sources:
+https://github.com/NVIDIA-RTX/Streamline/tree/main/include (sl_struct.h, sl_consts.h,
+sl_core_types.h, sl_core_api.h), without SDK update. SR feature=0, RR=1001; FG is not a proof
+of overscaling.
 
-engine_blocks zamraża tagi i przed Evaluate uruchamia private depth readback.
-instance_mask kopiuje płaszczyznę 0 realnego zasobu z tagu. render_flow udostępnia
-wewnętrzne flush_pending_for_list: sprawdza listę z TLS i materializuje już
-kolejkowane bariery tą samą funkcją co flow_transition. Dopiero potem wymagamy
-zaobserwowanego NPSR na tej samej liście/epoch. CopyTextureRegion -> readback,
-własny marker frame, dokładne przywrócenie pierwotnych flag. Żadne root/PSO/heaps
-nie są zmieniane. Alokacje są ograniczone budżetem i idą przez retire razem
-z przypiętym źródłem. Kolejne Evaluate oznacza niejednoznaczność.
+instance_mask.cpp copies 40 of the lines by the actual VS descriptor b1, solved from the known
+graphics root table/mapy CBV. It requires a full viewport, a known heap and approved graph.
+Private UAV/readback has a frame/draw marker; snapshot checks the Fence. After dispatch we
+play graphics root, heats, tables, and PSO. Zasoby/pipeline goes through a retire. Two
+committed buffers to 128 KiB, included in the cost of the mask. A copy without
+readback/markera rejects the capture.
 
-frame_readback zachowuje oddzielną referencję do ModifiedDepth z tego samego
-pre callback/view/frame. Po fence camera_depth_snapshot sprawdza źródło/rozmiar,
-marker oraz cały payload: bit-exact float32, bez epsilon. Każda różnica przy
-native<0.9f blokuje potwierdzenie. Pozostałe różnice wymagają obserwacji znanego
-PS ModifyDepth w zatwierdzonym grafie. Zapisujemy liczniki także dla odrzuceń.
-Reason: 1=brak znanego binding/state, 2=format/rozmiar, 3=budżet, 4=alokacja/mapa
-przy nagrywaniu, 5=Map po fence, 6=marker, 8=wiele Evaluate, 9=nieznana lista/TLS.
-Brak certyfikatu nie promuje kamery; błąd nagranej kopii odrzuca przechwycenie.
+Once again, 2369 VS has been removed from both clipped cache games. 1650 had a direct string
+b1 rows 28..31 to four SV_Position. Further trace xyz to subtract integer origin from row 38
+and conversion /131072 left 1048 variants. Qualification checks the actual trade cb1, common
+xyz and string fmul/fmad/fadd to StoreOutput, instead of the material name/presence of the
+register. The sorted HASH and SHA256 canonic hash+LF are in the manifest; cache sources are
+common with skinning_shader_audit. Without distribution bytecode/deasemblacji..
 
-Nie zmieniamy resource_match_mask na 7. Osobny dlss_depth_correspondence opisuje
-związek źródeł, nie identyczność skorygowanych pikseli. Nowe pole nie deklaruje
-pełnego odtworzenia korekcji broni ani temporalnej segmentacji DLSS. Wartości
-skorygowanej głębi są obserwacją gry, a ich kwalifikacja należy do Pythona.
-Null/nieobsługiwany tag unieważnia starszy zasób, a walidator zeruje wcześniejsze
-flagi przy ponownym sprawdzeniu. Stary stały napis binding=unverified w logu
-zastąpiono wynikiem rzeczywistej kontroli.
+render_collector.cpp compares the full projection of the GPU/CPU data to the real original,
+for three depths and different x/y. Budget results from float epsilon and conditioning the
+calculation, not from matching in pixels. It also verifies Streamline and jitter (clip
++2*jx/w, -2*jy/h), without searching for another character. Only the full chain allows the
+projection of Streamline without jitter to post-DLSS. Lacks remain in metadata, without a
+false verified flag.
 
-Weryfikacja 0.25.1: Debug i Release zbudowane MSVC 19.51 / CMake / Ninja.
-Review objął natywny łańcuch tagu/evaluate, rzeczywisty PS ModifyDepth i jego
-próg, stan płaszczyzny 0, flush kolejkowanych barier na tej samej liście,
-przywrócenie pełnych flag, marker/fence, retire, budżet i wiele Evaluate.
-Dodatkowo: zerowanie starych flag, unieważnienie null/nieobsługiwanych tagów
-oraz nieudanego SetTag/SetConstants zamiast zachowania wcześniejszego dowodu.
-Jednorazowo skompilowano rzeczywisty walidator i eksport CameraJson, podając
-zapisane GPU/cb12/SL macierze z trzech ujęć 0.25.0 i modelowy ukończony dowód
-głębi. Wszystkie trzy przeszły dalsze kontrole; celowo błędny piksel spoza
-zakresu korekcji blokował wynik i usuwał wcześniejsze verified. JSON sparsowany
-ściśle. Nie jest to weryfikacja nowej kopii GPU w grze. Pliki robocze usunięto;
-nie dodano stałych testów/narzędzi. ZIP ma sześć plików, poprawny CRC oraz DLL
-bajtowo zgodne z Release. Nie wykonywano F8 na nowej wersji.
-ZIP: 744445 B; SHA256 d1063634994ee4e6c8df49ae9ebc9dc5f20441041f2fcff45100d0c28c0a1530.
+camera_check is on RGB after DLSS. pose_check uses a new projection after its confirmation.
+Depth/maska remains native and the temporal compatibility of each DLSS pixel is not declared.
+The change does not implement Python.
 
-## 0.25.2 — poprawki po review kamery i głębi
+In addition, the same control was followed by the other 2019 VS from both caches: 453 variants
+statycznej/innej geometry fulfilled the full projection and origin contract. The final catalog
+has 1501 hashy (1048 from the skinning collection + 453 others). Camera proof does not require
+owner/NPC ID: UNKNOWN_OWNER is allowed only for viewing the camera from the audited draft.
+Other flags, zero draw, unknown viewport/binding and no graph proof remain a lock. This does
+not change the qualification of owners or mask filters. This allows certification also in the
+frame without NPC if the recognized VS scene is used.
 
-Host cvdc.27 / camera API 3 / JSON31. Zastępuje regułę dopuszczania różnic
-z 0.25.1: sam PS ModifyDepth i native>=0.9 nie dowodzą obliczonej korekcji.
-Każda różnica blokuje gpu_link_verified; correction_verified=false. Obserwacja
-konkretnego drawu wiąże audytowany PS z rzeczywistym DSV (obserwowane utworzenie/
-kopiowanie deskryptora), frame/view i zatwierdzonym węzłem grafu. JSON zapisuje
-producer_draw_id oraz zgodność targetu z tagowanym depth. Nie jest to jeszcze
-dowód odczytu t0/CBV ani pełnego odtworzenia skorygowanego payloadu. Te braki są
-jawne; nie podnosimy tolerancji i nie promujemy ich do certyfikatu.
+Verification of issue 0.25.0: Debug and Release built MSVC 19.51 / CMake / Ninja. Review
+included the compatibility of public ABI and callsite, playing back the state of graphics,
+marker/fence, resource retire and pipeline, selected frame window, pre-Evaluate
+constants/tags, version change when calling, identity listy/zasobThis, zero draws, unknown
+owners and the lack of NPC and the lack of promotion of unverified projection. CameraJson and
+she was parsed with a strict JSON parser for three states, null/NaN/Inf ZIP has six files,
+correct CRC, manifest and DLL byte according to Release. Exporter audit and control files
+removed; one ZIP remains 0.25.0. The game was not started and the F8 was not executed; the
+pass of certificates and DLSS caps require user testing. ZIP: 739720 B; SHA256
+971ef4592e9e0acc71025442946423498c915a83aad84096d8ed43044be76099.
 
-ResourceLifecycle: OnlyValidNow=0 jest kopiowany przed oryginalnym SetTag.
-Kopia i referencja COM powstają w okresie ważności zasobu; przy Evaluate używamy
-wyłącznie tożsamości, nigdy dereferencji tego tagu. UntilPresent=1 i
-UntilEvaluate=2 są kopiowane przed Evaluate, zgodnie z kontraktem. Tag 2 jest
-unieważniany po wywołaniu, także przy błędzie. Nieobsługiwane lifecycle i łańcuchy
-next (w tym PrecisionInfo), duplikaty istotnych tagów oraz ephemeral RGB nie
-mogą potwierdzać późniejszego obrazu. Znany stan płaszczyzny 0 może być jeszcze
-DEPTH_WRITE: po flush barier kopiujemy i dokładnie przywracamy stan, bez zgadywania
-przyszłego NPSR. Same root/PSO/heaps nie są zmieniane.
 
-Snapshot ma tag_accepted i evaluation_linked, własny marker/fence oraz budżet
-wyrównanych alokacji. Wielokrotne Evaluate unieważnia certyfikat zamiast wyboru
-wygodnego wyniku. Błąd markera/Map nagranej kopii odrzuca capture także wtedy,
-gdy źródło jest niejednoznaczne. Bufory i zasoby zwalniamy przez retire.
+## 0.25.1 — historical approach, replaced after review by 0.25.2 — depth geometers and the entrance of ModifyDepth to DLSS
 
-Weryfikacja macierzy kamery jest niezależna: GPU VS b1/cb12, token/lista/view,
-RGB, extenty, pozycja, osie, odwrotna projekcja i jitter nadal muszą przejść
-kontrole. Dopiero wtedy nakładka korzysta z zaobserwowanej projekcji bez jittera.
-Brak certyfikatu zgodności depth pozostaje osobnym wynikiem i nie udaje błędu
-macierzy. Nie oznacza to potwierdzenia każdego piksela temporalnego DLSS.
-API 3 dopisuje pola do rg_camera_depth, zachowując prefiks i zapis ograniczony
-struct_size klienta. Tabela rg_host bez zmiany, pozostałe API i tolerancje bez zmian.
+Host cvdc.26 / camera API 2 / JSON30. The new function of camera_depth_snapshot is at the end
+of the table; the previous features and input systems remain. The API mask 6, skinning API 9,
+Owner API 1, or tolerance. The collector requires a compatible host. The new
+identyfikatory/callsite and PS hash are in engine_250.hpp.
 
-Odbiór w grze: jedna paczka z oboma DLL; dwa podobne ujęcia z wspólną sceną,
-ruch NPC/kamery i porównanie schowanej/wyciągniętej broni. Oceniać osobno
-camera.verification_status oraz dlss_depth_correspondence: status/reason,
-tag_lifecycle, snapshot_timing (1=SetTag,2=Evaluate), tag_accepted,
-evaluation_linked, producer_target_matches, liczniki różnic i gpu_link_verified.
-Brak pełnego dowodu korekcji jest oczekiwanym jawnym ograniczeniem, nie zgodą
-na przyjmowanie nieudowodnionych wartości.
+Reason 3/3 Locks 0.25.0 there was a comparison of different depths: a record 61f178d4, DLSS
+debf0c27Native 77e537 declares debf0c27; 77f26d downloads his TextureRef, 77f2e3 transmits to
+manager 228f210, tag at 228f47b (internal 3 ->public BufferTypeDepth=0 ed 2290540) goes to
+SetTag 2e818d9. Evaluate callsite 228f815/return 228f81b is now controlled. Public ABI does
+not require a new engine hook. node_shaders.csv upstream has an old hashe: actual cache 2.5
+has WeaponDepthCorrection e8544afe49d22533c310e38b5da3c9cc.
 
-Weryfikacja 0.25.2: końcowy Debug i Release przeszły MSVC 19.51 / Ninja / CMake.
-Ponowny review objął lifecycle, wygasanie tagów i wiele Evaluate, zachowanie
-markera/fence również przy niejednoznacznym źródle, limity, retire i zgodność
-prefiksu API. Jednorazowo skompilowano bieżące funkcje VerifyCaptureCameras
-i CameraJson na macierzach trzech zapisanych ujęć 0.25.0, z modelowym wynikiem
-odczytu depth: dokładna zgodność, różnica depth, brak depth, błędny extent oraz
-niepotwierdzone Evaluate. Wszystkie kontrole przeszły, JSON sparsowany ściśle.
-To nie jest próba nowych hooków/odczytu GPU w grze. Nie dodano stałych testów.
-ZIP: sześć plików, CRC poprawne, zawartość bajtowo zgodna z Release i manifestem.
-Rozmiar 745877 B, SHA256 7ea81ce1f8f8b947efb898d76fa9e21e98387f8e847f3beec0df455c7c7c7d1f.
+Audit of this PS: the only Texture2D<float>t0, point Load, depth<0.9f returns unchanged; the
+second variant reconstructs depth, among others by cb1/cb12, and saves SV_Depth. There is no
+basis to call ModifiedDepth with identical bit. The limit of float32(0.9) comes from
+comparison in shadera. We do not extend tolerance.
 
-## 0.26.0 — pełny audyt producenta depth i wejścia DLSS
+engine_blocks freezes tags and before Evaluate runs private depth readback. instance_mask
+copies the 0 plane of a real resource from the tag. render_flow provides internal
+flush_pending_for_list: checks the list with TLS and materializes already queued barriers with
+the same function as flow_transition. Only then we require the observed NPSR on the same
+list/epoch. CopyTextureRegion ->readback, own frame marker, accurate restoration of the
+original flags. None of root/PSO/heaps are changed. The allocations are limited by budget and
+go through retire together with the attached source.
 
-Host cvdc.28 / camera API 4 / JSON32. Zakres zastępuje zakaz wszelkich różnic
-z 0.25.2: dopuszczenie wymaga teraz pełnego dowodu obliczeń oryginalnego producenta,
-a nie wyjątku dla zakresu >=0.9. Kamera pozostaje oceniana niezależnie.
+frame_readback holds a separate reference to ModifiedDepth from the same pre
+callback, view, and frame. After the fence, camera_depth_snapshot checks the
+source, size, marker, and entire float32 payload bit for bit without an epsilon.
+Any difference at native<0.9f prevents confirmation. Other differences require
+the known ModifyDepth PS to be observed in the approved graph. Record rejection
+counts as well. Reasons include 1 for unknown binding/state, 2 for format or size,
+3 for budget, 4 for allocation or mapping during recording, 5 for Map after the
+fence, 6 for marker, 8 for multiple Evaluate calls, and 9 for an unknown list/TLS.
+Missing evidence leaves camera status unverified. Reject the capture on a recorded
+copy error.
 
-Rozpoznane luki 0.25.2: mask_submission_nodes zbierało wyłącznie RenderElements,
-więc ModifyDepth zawsze odpadał w g_allowedNodes; observer dodatkowo odrzucał
-RG_DRAW_SYSTEM i zależał od drogi NPC. Historia stanów miała tylko osiem wpisów
-na wątek, resetowała się przy arm/rearm i ClearState. reason=1 obejmował kilka
-warunków, więc stare logi nie wskazują jednoznacznie, który zatrzymał konkretną
-kopię. Nie przedstawiamy każdego z tych problemów jako potwierdzonej przyczyny
-każdego starego capture. Nowa wersja usuwa te luki i rozdziela powody odrzucenia.
+We're not changing. resource_match_mask au 7. Separate dlss_depth_correspondence describes the
+source relationship, not the identicality of the corrected pixels. The new field does not
+declare a full reconstruction of the gun correction or the temporal segmentation of the DLSS.
+The values of the corrected depth are the game's observation, and their qualification belongs
+to Python. Null/nieobsLuged tag invalidates the older resource, and the validator removes the
+earlier flags on recheck. The old fixed string binding=unverified in the log was replaced by
+the result of the actual control.
 
-Implementacja w istniejących plikach:
-- graph_probe.cpp dopuszcza jednoznaczne ModifyDepth na tym samym zweryfikowanym
-  łańcuchu submission typu 1 między clear i copy.
-- passes.cpp wywołuje osobny observer rzeczywistego fullscreen drawu przed
-  callbackami klientów, bez zależności od mapowania NPC.
-- instance_mask.cpp przechowuje ciągłą historię list/generacji, przypina tożsamość
-  COM i nie gubi stanu przy przekazaniu listy innemu workerowi. Reset zaczyna
-  nową generację; ClearState zachowuje stany zasobów i aktywne zapytania.
-  Rejestr jest ograniczony do 256 list, 1024 zasobów/listę, 64 podzasobów/zasób
-  oraz 131072 wpisów stanów globalnie. Utracona historia staje się nieznana;
-  przepełnienie w aktywnym capture odrzuca próbę.
-- Hooki CreateSRV, CreateCBV, CreateUAV i obu CopyDescriptors śledzą t0, w tym
-  unieważnienie deskryptora nadpisanego innym typem. Nie dekodujemy uchwytów.
-  Tożsamość pochodzi z rzeczywiście związanej shader-visible heap i jej
-  obserwowanej zawartości, a rejestry z bieżącej definicji root silnika 2.5.
-- Audytowane hashe: PS e8544afe49d22533c310e38b5da3c9cc,
-  VS ebc6c7bdf5bebf6cefabffb9feab42d9 (SV_VertexID, fullscreen triangle,
-  brak zasobów VS). PS czyta tylko t0 oraz b0/b1/b6/b12, zapisuje SV_Depth,
-  bez UAV/discard. Identyfikatory i rejestry są w engine_250.hpp/UPSTREAM.json.
-  Bytecode gry ani deasemblacje nie są dołączane do repo/wydania.
-- Observer wymaga direct command list, tożsamości root z rzeczywistym PSO,
-  znanych tables/heaps, pełnych viewport/scissor, poprawnego typu SRV/DSV,
-  odrębnych zasobów wejścia/wyjścia, depth ALWAYS/write ALL, braku koloru,
-  stencil, predykacji i aktywnych/nieznanych queries. Dopuszcza wyłącznie 3x1,
-  w tym RG_DRAW_SYSTEM. Cull state musi przepuszczać audytowany fullscreen VS.
-- Bezpośrednio po oryginalnym draw powstają kopie GPU wejścia i wyniku.
-  Oryginalne VS/PS oraz wiązania rysują do prywatnego DSV w tym samym formacie;
-  powstaje osobny readback replay. Przebieg jest niezależny od poprzedniej
-  zawartości docelowej głębi (pełny draw ALWAYS bez stencil/discard/predykacji).
-  Nie zmieniamy shadera na stałą etykietę i nie odtwarzamy arytmetyki CPU.
-- Projektowy CS kopiuje b0/b1/b6/b12 (33/54/7/157 float4, z uwzględnieniem
-  wyrównania b1) wraz z markerem frame/audit draw. Wszystkie alokacje i setup
-  kończą się przed pierwszą zmianą stanu listy. OM, PSO, graphics root, heaps
-  i wszystkie znane tables są przywracane; cache silnika jest unieważniany.
-- Trzy kopie obrazów mają osobne markery frame/draw/kind. Po fence odczytujemy
-  wszystkie, również gdy inna część audytu jest niedostępna. Błąd Map/markera
-  nagranej kopii odrzuca całe przechwycenie. Wiele drawów jest niejednoznaczne.
-  Committed allocations są liczone z wyrównaniem w budżecie GPU 512 MiB,
-  a źródła, heaps, pipeline i bufory zachowują retire także po anulowaniu.
+Verification 0.25.1: Debug and Release built MSVC 19.51 / CMake The review took over the
+native chain. tagu/evaluatethe actual FVCs ModifyDepth and its threshold, plane state 0, flush
+queued barriers on the same list, restore full flags, marker/fence, retire, budget and many
+Evaluate. Additionally: zeroing old flags, nullification null/nieobsLuged tags and failed
+SetTag/SetConstants instead of maintaining prior evidence. The actual validator and export
+were compiled on the one hand CameraJson, giving the saved GPU/cb12/SL matrices of three shots
+0.25.0 and modeled proof of depth. All three went further checks; deliberately wrong pixel
+outside the correction range blocked the result and removed the previous Verified. JSON
+sparred strictly. This is not a verification of a new GPU copy in the game. Working files have
+been removed; no constant tests/tools have been added. ZIP has six files, correct CRC and DLL
+byte according to Release. No F8 on the new version. ZIP: 744445 B; SHA256
+d1063634994ee4e6c8df49ae9ebc9dc5f20441041f2fcff45100d0c28c0a1530.
 
-Warunek correction_verified:
-1. Wejściowy SRV to zapisany geometry depth i wszystkie jego piksele są równe.
-2. Cały wynik oryginalnego draw jest bitowo równy replay oryginalnych shaderów.
-3. Wynik DSV jest zasobem rzeczywiście otagowanym dla DLSS i ma identyczny payload.
-4. Markery/fence, stałe, jednoznaczność oraz SetTag/Evaluate/frame/view/token/
-   viewport/lista przechodzą kontrole. Nie stosujemy epsilon, fitowania ani
-   odstępstwa dla samego zakresu broni.
+## 0.25.2 — patch after review of camera and depth
 
-API 4 dopisuje pola rg_camera_depth oraz camera_depth_audit_snapshot i
-camera_depth_pixels na końcu tabeli. Starszy camera_depth_snapshot zachowuje
-prefiks i respektuje struct_size. Collector wymaga dokładnego buildu hosta.
-producer_draw_id jest lokalnym numerem audytu, a nie ID drawu właścicieli NPC.
+Host cvdc.27 / API camera 3 / JSON31. Replaces the pass rule with 0.25.1: PS ModifyDepth
+itself and native==0.9 do not show calculated correction. Each difference blocks
+gpu_link_verified; correction_verified=false. The observation of a particular draft binds the
+audited PS to the actual DSV (watched creation/ copy of the descriptor), frame/view and the
+approved graph node. JSON records producer_draw_id and the compatibility of the trade fair
+with the tagged depths. This is not yet proof of the t0/CBV reading nor of the full recovery
+of the corrected payload. These deficiencies are explicit; we do not raise tolerance and do
+not promote them to the certificate.
 
-Po poprawnym readback zapisujemy pre_dlss/dlss_input_depth.dds jako R32_FLOAT,
-w wewnętrznej rozdzielczości. Plik jest w tym samym atomowym zapisie i budżecie
-dysku; jawna lista RemovePending obejmuje go także po awarii. JSON zapisuje
-jego dostępność, źródło, format i pitch; brak to null. Nie podmieniamy istniejących
-depth.dds ani masek. Surowe geometry depth broni/rąk ma szczególne kodowanie:
-nie należy używać go jako zwykłej głębi sceny przy unprojekcji. Rzeczywiste wejście
-DLSS nie jest obrazem po upscalingu, temporalną mapą głębi ani automatycznie
-metryczną odległością. Dokładności każdego piksela RGB po DLSS nadal nie deklarujemy.
+ResourceLifecycle: OnlyValidNow=0 is copied before the original SetTag. The copy and
+references of COM are created during the period of validity of the resource; at Evaluate we
+use only identity, never deference of this tag. UntilPresent=1 i UntilEvaluate=2 are copied
+before Evaluate, according to the contract. Tag 2 is invalidated after calling, also with
+error. Unsupported lifecycle and next chains (including PrecisionInfo), duplicates of relevant
+tags and the ephemeral RGB cannot confirm the later image. Known plane state 0 It might still
+be. DEPTH_WRITE: After flush barriers we copy and accurately restore the state, without
+guessing the future NPSR. Same root/PSO/heaps are not changed.
 
-Rozdzielone reason odczytu SL: 11=brak listy/zasobu, 12=brak generacji,
-13=niezaobserwowany zasób, 14=nieznana płaszczyzna, 15=nieobsługiwana lista,
-16=COMMON bez dowodu; 9 pozostaje brakiem kontekstu/flush.
-Producer reason jest nazwanym enum rg_depth_audit_reason: 100 brak drawu,
-101 niejednoznaczność, 102..113 kontrola grafu/drawu/PSO/stanu/wiązań/setup,
-119 wyjątek CPU, 120 limit trackera, 121..129 Map/markery, 130 rozmiar,
-131 Map tagu, 132 wejście geometryczne, 133 replay, 134 wynik/tag,
-135 brak potwierdzenia tagu/evaluate. Powody i wszystkie liczniki są w JSON/logu.
+Snapshot has tag_accepted and evaluation_linked, its own marker/fence and the budget of the
+aligned allocations. Multiple Evaluate cancels the certificate instead of choosing a
+convenient result. The markera/Map error of the recorded copy rejects the capture also when
+the source is ambiguous.
 
-Odbiór tej wersji wymaga jednej paczki i F8: schowana broń, nóż, pistolet,
-karabin, ruch kamery/NPC. Dla korekcji oczekujemy producer_status=2,
-correction_verified=true, constants_verified=true oraz pełnej liczby pikseli
-przy zerowych producer_input_differences/replay_differences/producer_tag_differences.
-Different_pixels native-vs-DLSS może być dodatnie: musi wynikać z potwierdzonego
-producenta. Osobno sprawdzamy obraz nowego DDS i dotychczasowy pose_check po DLSS.
-Nie uznajemy tego wyniku za osiągnięty na podstawie samej kompilacji.
+The verification of the camera matrix is independent: GPU VS b1/cb12, token/list/view, RGB,
+extents, position, axles, reverse projection and jitter still have to pass the controls. Only
+then does the overlay use the observed projection without jitter. The lack of a depth
+certificate remains a separate result and does not pretend to be a matrix error. This does not
+mean the confirmation of each DLSS temporal pixel. API 3 adds fields to rg_camera_depth,
+retaining the prefix and limited write of struct_size client. Table rg_host unchanged, other
+APIs and tolerances unchanged.
 
-Uzupełnienia review 0.26.0: certyfikat wymaga także zgodności GPU cb12
-ze składowymi rzeczywiście czytanymi przez PS: rows 21..24.xyz i 27.zw.
-Porównanie jest bitowe; shared_camera_different_words zachowuje różnice całego
-bloku, a shared_camera_used_word_mismatches obejmuje używane składowe. Zmiana
-nieużywanej ekspozycji/paddingu nie udaje zmiany kamery. GPU b6 musi mieć
-scale=(1,1), offset=(0,0) i clamp zachowujący indeksy pikseli. Obie kontrole
-są wymagane do correction_verified; osobne pola ujawniają wynik.
+In-game reception: one pack with both DLL; two similar shots with shared scene, movement
+NPC/kamery and comparison schowanej/wyciTo judge the camera separately.verification_status and
+dlss_depth_correspondence: status/reason, tag_lifecycle, snapshot_timing
+(1=SetTag,2=Evaluate), tag_accepted, evaluation_linked, producer_target_matches, differential
+counters and gpu_link_verifiedNo full proof of correction is expected explicit restriction,
+non-acceptance of unproven values.
 
-Audyt wymaga zgodności obserwowanego root, PSO, natywnego root urządzenia
-(+0x1410638) i cache kontekstu (+0x3d8). RestoreState 2fa5278 i jego callees
-3e3be8/3e3c18 sprawdzono w lokalnym EXE 2.5: odtwarzają oba root signatures
-oraz heaps; potem odtwarzamy wszystkie znane graphics tables i oryginalny PSO.
-Subskrypcje oryginalnego drawu są zamrażane przed działaniem observerów,
-aby zmiana/inwalidacja ich cache nie usuwała zdarzenia dla innych klientów.
-Nowe offsety są w engine_250.hpp; historycznych nazw plików nie zmieniono.
+Verification 0.25.2: Final Debug and Release past MSVC 19.51 Ninja CMakeA re-view included a
+lifecycle, the expiration of tags and many Evaluate, behavior markera/fence also with an
+ambiguous source, limits, retire and API prefix compatibility. VerifyCaptureCameras i
+CameraJson on the matrices of three recorded images 0.25.0, with model depth reading result:
+accurate compatibility, depth difference, no depths, incorrect extent and unconfirmed
+Evaluate. All controls have passed, JSON sparred strictly. This is not a sample of new GPU
+hooks/reads in the game. No regular tests have been added. ZIP: six files, CRC correct,
+content byte according to Release and manifest. Size 745877 B, SHA256
+7ea81ce1f8f8b947efb898d76fa9e21e98387f8e847f3beec0df455c7c7c7d1f.
 
-Pełny scissor może być większy od viewportu, ale musi obejmować cały obraz.
-SRV MipLevels=UINT_MAX jest dopuszczony wyłącznie przy rzeczywiście jednej mipie.
-Scalar t0 wymaga mapowania pierwszego kanału na memory component 0. Read-only
-stencil w oryginalnym DSV nie zmienia przebiegu bez stencil; prywatny DSV ma
-flags NONE, a oryginalny jest odtwarzany bez zmian.
+## 0.26.0 — full audit of the producer of depths and DLSS inputs
 
-Producer reason 136 oznacza różne używane składowe kamery, 137 inne adresowanie
-pikseli. Powody 140..166 rozdzielają szczegółowo brak generacji, stan OM/root/
-heaps/viewport/scissor/predication/query, natywny root/cache, poszczególne t0 i
-b0/b1/b6/b12, DSV/SRV oraz nieznany/niewłaściwy stan wejścia i wyjścia. Ich
-nazwy są enumem w rg_host.h; nie wracamy do zbiorczego reason=1.
+Host cvdc.28 / camera API 4 / JSON32. Scope replaces ban on any differences with 0.25.2:
+approval now requires full proof of the original producer's calculations, not exception
+for the range >=0.9. The camera remains assessed independently.
 
-Zachowanie ClearState i predykacji sprawdzono z dokumentacją Microsoft:
+Identified gaps 0.25.2: mask_submission_nodes collected only RenderElements, so ModifyDepth
+always dropped in g_allowedNodes; the observer additionally rejected RG_DRAW_SYSTEM and
+depended on the NPC road. The history of the states had only eight entries per thread, reset
+with arm/rearm and ClearState. reason=1 included several conditions, so the old logs do not
+indicate clearly who stopped the specific copy. We do not present each of these problems as
+the confirmed cause of each old capture. The new version removes these gaps and separates the
+reasons for rejection.
+
+Implementation in existing files:
+- graph_probe.cpp allows unambiguous ModifyDepth on the same verified submission string of
+  type 1 between clear and copy.
+- passes.cpp calls for a separate observation of the actual fullscreen of the draw before
+  callbacks of customers, without depending on NPC mapping.
+- instance_mask.cpp keeps the continuous history of list/generacji, attaches the identity of
+  COM and does not lose the status when submitting the list to another worker. Reset starts a
+  new generation; ClearState retains resource states and active queries. The register is
+  limited to 256 list, 1024 resource/list, 64 resource/stock and 131072 state entries
+  globally. Lost history becomes unknown; overflow in active capture rejects the attempt.
+- Hooks CreateSRV, CreateCBV, CreateUAV and both CopyDescriptors track t0 including
+  invalidating the descriptor overwritten by another type. We do not decode the handles. The
+  identity is derived from the actually related shader-visible head and its observed content,
+  and the records from the current root definition of the 2.5 engine.
+- Audited hashe: PS e8544afe49d22533c310e38b5da3c9cc, VS ebc6c7bdf5bebf6cefabffb9feab42d9
+  (SV_VertexID, fullscreen triangle, lack of VS resources). PS reads only t0 and b0/b1/b6/b12,
+  saves SV_Depth, without UAV/discard. Identifiers and registers are in
+  engine_250.hpp/UPSTREAM.json. Bytecode games or deasemblations are not included in
+  repo/wydania.
+- Observer requires direct command list, root identity with real PSO, known tables/heaps, full
+  viewport/scissor, correct SRV/DSV type, separate input/exit resources, depth ALWAYS/write
+  ALL, colorless, stencil, predication and aktywnych/nieznanych questions. Allows 3x1 only,
+  including RG_DRAW_SYSTEM. Cull state must pass audited fullscreen VS.
+- The original VS/PS and the bindings draw for a private DSV in the same format; a separate
+  readback replay is created. The run is independent of the previous content of the target
+  depth (full ALVAYS draw without stencil/discard/predykacji). We do not change the Shader to
+  a permanent label and do not play CPU arithmetic.
+- Design CS copy b0/b1/b6/b12 (33/54/7/157 float4, including alignment b1) along with the
+  frame/audit draw marker. All allocations and setups end before the first change in the list
+  status. OM, PSO, graphics root, heats and all known tables are restored; the engine cache is
+  invalidated.
+- Three copies of the images have separate frame/draw/kind. markers After having seen all,
+  also when another part of the audit is not available. The Map/markera error of the recorded
+  copy rejects all capture. Many of the drawings are ambiguous. Committed allocations are
+  counted with the alignment in the GPU budget of 512 MiB, and sources, heads, pipeline and
+  buffers retain the retire also after cancellation.
+
+Condition correction_verified:
+1. The input SRV is the recorded depth geometers and all its pixels are equal.
+2. The whole score of the original draw is bitally equal to the replay of the original
+   shaders.
+3. The DSV result is a resource actually tagged for DLSS and has an identical payload.
+4. Markery/fence, constant, unambiguous and SetTag/Evaluate/frame/view/token/ viewport/list
+   are subject to checks. We do not use epsilon, fitter or derogation for the range of weapons
+   itself.
+
+API 4 adds the fields rg_camera_depth and camera_depth_audit_snapshot and camera_depth_pixels
+at the end of the table. The older camera_depth_snapshot retains the prefix and respects
+struct_size. Collector requires an accurate host build. producer_draw_id is the local audit
+number, not the NPC owner's ID.
+
+After a successful readback, save pre_dlss/dlss_input_depth.dds as R32_FLOAT at
+internal resolution. It shares the atomic write and disk budget. The explicit
+RemovePending list includes it for post-crash cleanup. JSON records availability,
+source, format, and pitch, with null for missing data. Keep existing depth.dds and
+masks. Raw weapon and hand geometry depth uses specialized encoding, so use normal
+scene depth for unprojection. The actual DLSS input uses the renderer's input
+resolution and depth encoding. Output RGB pixel accuracy remains unverified.
+
+S.L. read-reason separated: 11=None listy/zasobu, 12=No generation, 13=unseen resource,
+14=unknown plane, 15= unsupported list, 16=COMMON without proof; 9 is missing kontekstu/flush.
+Producer reason is a named enum rg_depth_audit_reason: 100 no drawing, 101 ambiguity 102.113
+control grafu/drawu/PSO/stanu/wiNarrow/setup, 119 the CPU exception, 120 Tracker limit,
+121..129 Map/markery, 130 size, 131 Map tag, 132 Geometric input, 133 replay, 134 wynik/tag,
+135 No confirmation tagu/evaluate. The reasons and all the counters are in JSON/logu.
+
+Receipt of this version requires one pack and F8: hidden gun, knife, gun, rifle, movement
+kamery/NPC. For correction we expect producer_status=2, correction_verified=true,
+constants_verified=true and full number of pixels at zero
+producer_input_differences/replay_differences/producer_tag_differences. Different_pixels
+native-vs-DLSS can be positive: it must result from the confirmed producer. We
+individually check the image of the new DDS and the existing pose_check after DLSS. We do not
+consider this result to be achieved on the basis of the compilation itself.
+
+Review supplements 0.26.0: The certificate also requires compliance of GPU cb12 with the
+components actually read by PS: rows 21..24.xyz and 27.so the comparison is bit;
+shared_camera_different_words retains the differences of the entire block, and
+shared_camera_used_word_mismatches includes the components used. Changing unused
+ekspozycji/paddingu does not pretend to change the camera. GPU b6 must have a scale=(1,1),
+offset=(0,0) and clamp retaining pixel indices. Both checks are required for
+correction_verified; separate fields reveal the score.
+
+The audit requires the compliance of the observed root, PSO, native root of the device
+(+0x1410638) and context cache (+0x3d8). RestoreState 2fa5278 and its callees 3e3be8/3e3c18
+have been tested in the local EXE 2.5: they play both root signatures and heads; then we play
+all known graphics tables and original PSOs. Subscriptions of the original draw are frozen
+before the operation of the observers so that zmiana/inwalidacja their cache does not remove
+events for other customers. New offsets are in engine_250.hpp; historical file names have not
+been changed.
+
+The full scissor may be larger than the viewport, but it must include the whole image. SRV
+MipLevels=UINT_MAX is only allowed with one cup. Scalar t0 requires first channel mapping on
+memory component 0. Read-only stencil in the original DSV does not change the course without
+stencil; private DSV has NONE flags, and the original is played unchanged.
+
+Producer reason 136 means the various components of the cameras used, 137 other pixel
+addressing. Reasons 140..166 separates in detail the lack of generation, state OM/root/
+heaps/viewport/scissor/predication/querynative root/cache, individual t0 and b0/b1/b6/b12,
+DSV/SRV and nieznany/niewa simple state of entry and exit. Their names are an enum in
+rg_host.h; we're not going back to aggregate reason=1.
+
+Maintenance ClearState and predication was checked with Microsoft documentation:
 [ClearState](https://learn.microsoft.com/en-us/windows/win32/api/d3d12/nf-d3d12-id3d12graphicscommandlist-clearstate),
-[predication](https://learn.microsoft.com/en-us/windows/win32/direct3d12/predication).
-Sloty COM sprawdzono programowo z vtable używanego Windows SDK 10.0.26100.0:
-Device CBV=17/SRV=18/UAV=19/DSV=21/Sampler=22/Copy=23/Simple=24;
-GraphicsCommandList Reset=10/Clear=11/Viewport=21/Scissor=22/Barrier=26/
-BeginQuery=52/EndQuery=53/Predication=55. Sampler pozostaje nietknięty.
+[predication](https://learn.microsoft.com/en-us/windows/win32/direct3d12/predication)COM slots
+were tested programically with the vtable used Windows SDK 10.0.26100.0: Device
+CBV=17/SRV=18/UAV=19/DSV=21/Sampler=22/Copy=23/Simple=24; GraphicsCommandList
+Reset=10/Clear=11/Viewport=21/Scissor=22/Barrier=26/
+BeginQuery=52/EndQuery=53/Predication=55Sampler remains intact.
 
-Review i kontrole 0.26.0:
-- Uzupełniono weryfikację natywnego root/cache i zachowanie subskrypcji innych
-  klientów. Audytowany VS używa tylko SV_VertexID, więc nie odrzucamy PSO
-  wyłącznie za istnienie nieużywanego input layout.
-- Zachowano ClearState/query lifetime, rozdzielono EndQuery timestamp od innych
-  queries, kontrolę predykacji, limity, generacje i powody stanów źródła/celu.
-- Jednorazowo skompilowano aktualne funkcje odczytu audytu i śledzenia stanów
-  z modelowymi buforami/odpowiedziami Map oraz atrapami COM/native callbacks.
-  Przeszło 38 kontroli: pełny poprawny łańcuch, różnice każdego odcinka,
-  kamery/adresowania pikseli, uszkodzone markery, błędy Map, brak fence,
-  niejednoznaczność, nieudany tag/evaluate, starszy prefiks API i limity,
-  >8 list, przekazanie listy workerowi, query/timestamp, Reset/ClearState,
-  przejścia płaszczyzn, split/aliasing i historia sprzed arm.
-- Na macierzach sześciu rzeczywistych ujęć 0.25.2 z bronią skompilowano bieżący
-  VerifyCaptureCameras i CameraJson. Przeszło 36 scenariuszy (6x6): dokładna
-  głębia, różnica bez dowodu, pełny modelowy dowód korekcji, niepoprawne wartości,
-  brak odczytu i błędny extent. JSON sześciu kamer oraz dostępnego/brakującego
-  dodatkowego obrazu sparsowano ściśle, bez NaN/Infinity.
-- Oba lokalne cache shaderów mają rozmiary i SHA256 zgodne z przypiętym
-  manifeście audytu. Sloty vtable oraz kod natywnego RestoreState sprawdzono
-  niezależnie. Zastosowane kontrole nie oznaczają wykonania nowych hooków,
-  replay i kopii GPU w działającej grze. Runtime wymaga odbioru tej paczki.
-- Nie dodano stałych testów ani narzędzi; pliki robocze są usuwane po kontroli.
+Review and control 0.26.0:
+- The verification of native root/cache and the retention of other clients' subscriptions has
+  been completed. The audited VS uses only SV_VertexID, so we do not reject PSO solely for the
+  existence of unused input layout.
+- ClearState/query lifetime, separated EndQuery timestamp from other questions, predication
+  control, limits, generations and reasons for source/target states.
+- The current audit reading and tracking features of the buffers and Map results models and
+  the COM/native callbacks have been compiled on a single basis. The 38 checks passed: full
+  correct string, differences in each segment, camera and pixel addressing, damaged markers, Map
+  errors, lack of fence, ambiguity, failed tag/evaluate, older API prefix and limits, more than 8 lists,
+  transfer of the list to the worker, query/timestamp, Reset/ClearState, plane transitions,
+  split/aliasing and history before the arm.
+- On the matrices of six actual 0.25.2 shots with weapons, the current VerifyCaptureCameras
+  and CameraJson were compiled. The 36 scenarios passed (6x6): accurate depth, difference without
+  proof, full model proof of correction, incorrect values, no reading and incorrect extent.
+  JSON six cameras and the available/missing additional image were paired strictly, without
+  NaN/Infinity.
+- Both local shader caches are sizes and SHA256 compatible with the attached audit manifest.
+  Vtable slots and native code RestoreState checked independently. The controls used do not
+  mean making new hooks, replay and GPU copies in a working game. Runtime requires receiving
+  this package.
+- No regular tests or tools have been added; work files are removed after checking.
 
-Wydanie 0.26.0: końcowy Debug i Release zbudowane MSVC 19.51 / CMake / Ninja,
-w tym projektowy CS audytu przez DXC Windows SDK 10.0.26100.0. ZIP zawiera
-sześć plików, CRC poprawne; DLL i licencje są bajtowo zgodne z Release,
-manifest ze źródłowym UPSTREAM.json. Nie zawiera ustawień użytkownika, PDB,
-logów, shaderów gry ani narzędzi roboczych. Rozmiar 760992 B.
-SHA256: 728e7ad7369f71c97fc125cb6f0b406f01c5b75542cf1560261ff14ff2e7ccd8. Nowej próby F8 w grze nie wykonano.
-
-
-## 0.26.1 — czas życia rejestru list i log odrzucenia
-
-Host cvdc.29; camera API 4 i JSON32 pozostają bez zmian. Nowe wartości enum
-167..170 rozszerzają powody błędów bez zmiany układu struktur i funkcji API.
-Kontrole zgodności, tolerancje, shadery oraz limity pozostają zachowane.
-
-Dwie próby F8 2026-11-16 o 12:17:58 i 12:18:18 na 0.26.0 zakończyły się
-ogólnym komunikatem o replay/readback. Próby nie opublikowały plików. Log nie
-zachował producer_reason ani audit_readback_failed, więc historycznej gałęzi
-odrzucenia nie można jednoznacznie odtworzyć z tych danych.
-
-Rozpoznany defekt w instance_mask.cpp: tablica 256 wpisów przypinała każdą
-napotkaną listę COM do końca sesji. Brak zwalniania wpisów powodował trwałe
-wyczerpanie rejestru po obrocie 256 obiektów, niezależnie od liczby żywych list.
-Jednorazowa próba rzeczywistych list D3D12/WARP odtworzyła problem przed zmianą:
-256 ukończonych cykli, 256 zatrzymanych wpisów, registry_full=1.
-
-Naprawa stosuje istniejący w hoście wzorzec sprawdzania własnego pina COM:
-przed arm i przed odmową rejestracji zwalnia wpisy bez zewnętrznych właścicieli.
-Końcowy Release odbywa się poza mutexem. Nie dodaje hooka Release, nie usuwa
-historii żywych list, nie zwiększa limitu. Dokładnie 256 poprawnie śledzonych
-list jest dopuszczone; nieudana rejestracja 257. powoduje błąd. Pierwszy błąd
-pozostaje w danej próbie także po późniejszym zwolnieniu miejsca. Powody:
-167=list_registry_full, 168=list_resource_limit, 169=global_state_limit,
-170=state_allocation_failed. Następne arm rozpoczyna osobną ocenę.
-
-frame_readback.cpp buduje opis błędu przed anulowaniem/zwolnieniem snapshotu:
-frame, completed_fence, api_result, snapshot_status/reason z nazwą,
-producer_status/reason z nazwą, draw/draws, recording_generation,
-audit_readback_failed, constants_verified, tag_accepted i evaluation_linked.
-Osobno raportuje etap producer replay, tagged readback/pixels lub błąd kontraktu
-API. Odrzucenie kamery zawiera frame/fence/status/failure_reason/draw.
-capture.cpp dopisuje request oraz fazę preliminary_visibility/final_capture/file_write.
-Błędy nadal odrzucają całą próbę; nie publikujemy diagnostycznego złego capture.
-
-Jednorazowa próba finalnego rejestru na D3D12/WARP przeszła: 600 kolejnych
-cykli tworzenia/zamykania/zwalniania, odzyskanie nieużywanych wpisów, zachowanie
-historii dokładnie 256 żywych list, odrzucenie 257., trwały błąd w próbie oraz
-nowa generacja bez odziedziczonej historii. Rzeczywiste funkcje formatowania
-sprawdzono dla 14 powodów krytycznych producenta i błędu markera snapshotu;
-opis pozostaje po wyzerowaniu źródłowej struktury. Niezależny review wychwycił
-i poprawił błędne uznanie samego zapełnienia 256 wpisów za przepełnienie;
-ponowny review nie zgłosił kolejnych konkretnych problemów.
-
-Te kontrole potwierdzają defekt i naprawę rejestru oraz trwałość informacji
-w logu. Nie dowodzą, że właśnie rejestr zablokował historyczne próby, ani nie
-zastępują odbioru replay/GPU w grze. Po instalacji obu DLL odbiór obejmuje kilka
-F8, także po dłuższej rozgrywce, bez broni i z bronią oraz przy ruchu kamery/NPC.
-Ocenę zgodności depth/kamery wykonujemy z plików i szczegółowego logu tej wersji.
-
-Wydanie 0.26.1: Debug i Release zbudowano MSVC 19.51 / CMake / Ninja.
-Pozostały wcześniejsze ostrzeżenia vendor o std::filesystem::u8path; nowe pliki
-nie zgłosiły ostrzeżeń. ZIP ma dokładnie sześć dozwolonych plików; CRC jest
-poprawne, zawartość identyczna bajtowo z Release, manifest zgodny ze źródłem.
-Rozmiar 763530 B; SHA256 b742c0fbbdd42fa4976acf5875a59cdfdd03f30186bd3b297563d24c1e1fbc44.
-Nie wykonano nowej próby F8 w grze. Pliki jednorazowych kontroli i poprzedni ZIP
-0.26.0 usunięto po sprawdzeniu nowej paczki.
+0.26.0 edition: Final Debug and Release built MSVC 19.51 / CMake / Ninja, including design CS
+audit by DXC Windows SDK 10.0.26100.0. ZIP contains six files, CRC correct; DLL and licenses
+are byte-compatible with Release, a manifest with source UPSTREAM.json. It does not contain
+user settings, PDB, logs, game shaders or work tools. Size 760992 B. SHA256:
+728e7ad7369f71c97fc125cb6f0b406f01c5b75542cf1560261ff14ff2e7ccd8. New F8 attempt in the game
+was not made.
 
 
-## 0.26.2 — domknięcie dwóch luk audytu z review
+## 0.26.1 — the time of life of the register of the letter and log of rejection
 
-Host cvdc.30; publiczne camera API 4 i JSON32 pozostają zgodne strukturalnie.
-Nie zmieniono shaderów, tolerancji, limitów ani kryteriów zgodności.
+Host cvdc.29; camera API 4 and JSON32 remain unchanged. New values enum 167..170 extend the
+reasons for errors without changing the layout of the structures and API functions. Compliance
+checks, tolerances, shaders and limits remain preserved.
 
-- instance_mask.cpp: 65. odrębny podzasób podczas przechwycenia ustawia pierwszy
-  trwały błąd 171=subresource_limit przed utratą historii. Następna bariera nie
-  usuwa błędu. Poza oknem capture historia pozostaje nieznana, bez certyfikatu.
-  Wartość enum dodano w rg_host.h, a nazwę błędu w frame_readback.cpp.
-- engine_blocks.cpp / instance_mask.cpp/.hpp: akceptacja SetTag jest oddzielona
-  od potwierdzenia Evaluate. Begin unieważnia wcześniejszy depth link i nadaje
-  wewnętrzny token. Finish zatwierdza go dopiero po powrocie oryginału i kontroli
-  frame/view/token/viewport, jednej ewaluacji oraz niezmienności stałych i tagów.
-  Wiązanie listy/zasobu i akceptacja tagu nadal są wymagane. Drugi Evaluate,
-  błąd oryginału, zmiana obserwacji, anulowanie i stary token nie potwierdzają
-  depth. Serial przetrwa rearm; token i licznik prób są zerowane przy retire.
-  Oryginał jest wywoływany bez mutexów; commit jest poza g_slMutex. Dla lifecycle 0
-  nie odczytujemy ponownie wygasłego tagu, a lifecycle 2 wygasa także przy błędzie.
+Two attempts by F8 2026-11-16 about 12:17:58 and 12:18:18 on 0.26.0 ended with a general
+message about replay/readback. The attempts did not publish files. Log did not preserve
+producer_reason or audit_readback_failed, so the historical rejection branch cannot be
+explicitly reproduced from these data.
 
-Przed poprawką jednorazowy odczyt rzeczywistych funkcji wykazał brak błędu dla
-65. podzasobu i sześć nieprawidłowych dodatnich statusów w scenariuszach Evaluate.
-Po zmianie kontrola granicy obejmuje 64 wpisy, powtórzony wpis, przepełnienie,
-odbudowę stanu bez usunięcia błędu, księgowanie i utratę historii poza capture.
-Dwanaście scenariuszy Evaluate przeszło z modelowanymi odpowiedziami natywnymi:
-poprawna pojedyncza ewaluacja, duplikat, zmiana tagów/stałych, zagnieżdżenie,
-błąd, anulowanie, zmiana klatki, lifecycle 0/2, brak certyfikatu podczas oryginału
-oraz spóźnione zakończenie sprzed rearm. Weryfikowano bieżący kod funkcji,
-bez dodawania stałego zestawu testów. Nie jest to próba GPU/Streamline w grze.
+A recognized defect in instance_mask.cpp: the 256 table of entries attached each COM list
+encountered to the end of the session. No release of entries resulted in a permanent
+exhaustion of the register after the trading of 256 objects, regardless of the number of live
+lists. A one-time attempt of the actual list of D3D12/WARP played a problem before the change:
+256 completed cycles, 256 retained entries, registry_full=1.
 
-Ponowny niezależny review nie znalazł blokujących błędów w obu poprawkach;
-sprawdzono także duplikaty/zagnieżdżenia, tokeny sprzed rearm, lifecycle i kolejność
-mutexów. Debug i Release zbudowano MSVC 19.51 / CMake / Ninja; pozostały znane
-ostrzeżenia vendor std::filesystem::u8path. ZIP ma sześć dozwolonych plików,
-poprawne CRC i zawartość identyczną bajtowo z Release oraz źródłowym manifestem.
-Rozmiar 763802 B; SHA256 e5c95f51629a89bbf427be7e3d59eed9cdf2e338a52c133353675815f485c038.
-Nie wykonano próby w grze. Jednorazowe pliki kontrolne i ZIP 0.26.1 usunięto
-po weryfikacji nowej paczki.
+The repair uses the existing standard in the host to check your own COM pin: before and before
+refusing registration releases entries without external owners. Final release takes place
+outside the mutex. It does not add a hook release, it does not remove the story of a living
+letter, it does not increase the limit. 256 correctly tracked lists are allowed; registration
+failed 257. causes an error. The first error remains in a given sample also after a later
+release of the site. Reasons: 167=list_registry_full, 168=list_resource_limit,
+169=global_state_limit, 170=state_allocation_failedThe next arm begins a separate evaluation.
 
+frame_readback.cpp builds an error description before anulowaniem/zwolnieniem snapshot: frame,
+completed_fence, api_result, snapshot_status/reason with name, producer_status/reason with
+name, draw/draws, recording_generation, audit_readback_failed, constants_verified,
+tag_accepted and evaluation_linked. Separately reports the production stage of the player
+replay, tagged readback/pixels or the API contract error. The camera rejection includes
+frame/fence/status/failure_reason/draw. capture.cpp adds the request and phase
+preliminary_visibility/final_capture/file_write. Errors continue to reject the entire attempt;
+we do not publish diagnostical bad copy.
 
-## Rozpoznanie po próbie 0.26.2 — stany pierwszego użycia tekstur (2026-11-16)
+One-time attempt at the final register on D3D12/WARP passed: 600 subsequent cycles
+creation, close, and release, recovery of unused entries, preservation of history exactly
+256 live list, rejection 257., permanent sample error and new generation without inherited
+history. The actual formatting functions have been checked for 14 The critical reasons for the
+producer and the Snapshot marker error; the description remains after zeroing the source
+structure. Independent review picked up and improved misrecognition of the filling itself 256
+Overflow entries; no further specific problems have been reported by the re-view.
 
-Zakres: analiza lokalnego EXE 2.5 i zaproponowana poprawka; bez implementacji
-ani nowej paczki. Oba ukończone ujęcia 13:10:00 / 13:10:22 mają reason=13
-(brak zasobu w historii listy DLSS) i producer_reason=163 (brak stanu wejścia
-ModifyDepth). Nie doszło do replay/porównania; nie są to różnice głębi.
+These checks confirm the defect and repair of the register and the durability of the
+information in the log. They do not prove that the register has just blocked historical
+attempts, nor replace the reception of replay/GPU in the game. After installing both DLL, the
+reception includes several F8, also after a longer gameplay, without weapons and with weapons,
+and with the movement of kamery/NPC. We perform the depth/kamery compliance assessment from
+files and detailed log of this version.
 
-Potwierdzony kodem EXE mechanizm, pominięty w dotychczasowym rejestrze:
-- TransitionTexture 337264 wywołuje 337380 na trackerze kontekstu +538.
-  Nowy wpis otrzymuje sentinel stanu 80000000. Ścieżka pierwszego użycia
-  3375DB -> 337C78 zapisuje wymagany stan w mapie tracker+70 (=kontekst+5A8)
-  i aktualny stan lokalny w wpisie, bez wywołania kolejkującego barierę 3377D0.
-  Warianty per-subresource mają analogiczną odroczoną tablicę tracker+D0.
-- FlushPendingBarriers 3E3BB4 czyta wyłącznie kontekst+528/+534 i wywołuje
-  COM ResourceBarrier przez vtable+D0 (slot 26). Nie rozlicza mapy +5A8.
-  To wyklucza założenie, że sam flush musi uzupełnić nasze Binding.states.
-- Rozliczanie pierwszych użyć: 3E66DC -> 337F20, wspólny rejestr stanów
-  urządzenia +1AE39C8 oraz osobny kontekst przygotowywany do barier.
-  3E7B5C iteruje konteksty; 22EF830 wywołuje ten etap przy składaniu pracy.
-  Ścieżka 3E6CFC scala wymagania dwóch zestawów kontekstów. To nie jest
-  bezpieczna podstawa do łączenia historii według kolejności callbacków CPU.
-- ModifyDepth Execute 7F476C pobiera geometry 61F178D4 i modified DEBF0C27.
-  Graf z bieżącej sesji potwierdza oba żądania w PostGBufferOverrides/m5.
-- ApplyDLSS Execute 77E4C8 pobiera DEBF0C27. Wrapper tagu 2E8175C wywołuje
-  slSetTag w 2E818D9, potem TransitionTexture w 2E818F0. Dla wejściowego
-  tagu depth (caller 228F404, type=0, read flag=1) przekazuje stan C0.
-  Ta konkretna ścieżka jest dowodem wyboru przez silnik, nie przyzwoleniem
-  na wpisywanie stałego C0 do moda ani zgadywanie stanu innych wariantów.
-
-Przyczyna luki: Binding.states jest historią jawnych barier tylko jednej
-listy/generacji. Nie zawiera znanego silnikowi stanu lokalnego pierwszego
-użycia, rozliczanego później. Powiększenie rejestru, usuwanie starych pinów
-ani ponowny flush nie dodają tej brakującej drogi. Logi historycznych klatek
-nie przechowują tabel natywnych ani prologów: sam mechanizm jest potwierdzony
-statycznie; certyfikat jego wykonania dla konkretnego capture trzeba zebrać.
-
-Proponowany zakres wykonawczy (do zatwierdzenia):
-1. engine_250.hpp: zweryfikowane punkty i layout dla tej wersji gry.
-   render_flow.cpp/.hpp: odczyt aktualnego lokalnego stanu i pierwszego użycia
-   z tożsamością TextureRef/COM, kontekstu/listy/generacji i płaszczyzny.
-   Nie używać późniejszego globalnego stanu ani sentinel jako COMMON.
-2. Obserwować rozliczenie pierwszego użycia i powiązać z rzeczywistą pracą
-   przygotowaną przed daną listą. Wymaga dowodu przejścia albo zweryfikowanego
-   braku potrzeby zmiany stanu, z kontrolą tej samej tożsamości i generacji.
-   Nie przenosić stanu z dowolnej innej listy według czasu CPU.
-3. instance_mask.cpp: kopie wykorzystują zaobserwowany stan lokalny, zachowują
-   dokładne flagi i oryginalny stan po kopii. Dowód jest oczekujący do kontroli
-   rozliczenia/submission oraz dotychczasowych markerów/fence. Brak wymaganego
-   dowodu nie może tworzyć correction_verified. Ujawnić pochodzenie i wynik
-   dowodu w API/metadanych z zachowaniem starego prefiksu i wersjonowaniem.
-   Zachować wszystkie porównania obrazów, replay, kamery i Evaluate.
-   Nowa droga dotyczy potwierdzonego pierwszego użycia. Nie może być ogólnym
-   fallbackiem po overflow, split/aliasing ani utracie historii. Takie wcześniejsze
-   odrzucenia pozostają obowiązujące, dopóki nie ma osobnego pełnego dowodu;
-   sam aktualny wpis natywny nie kasuje przyczyny nieznanego stanu.
-
-Odbiór musi wykazać realne kopie i pełne liczniki porównań dla obu tekstur,
-nie tylko brak reason=13/163. Zweryfikować również no-op pierwszego użycia,
-oddzielną listę barier, Reset/ponowne użycie kontekstu i jawny brak dowodu.
-Bez runtime nie deklarujemy potwierdzonego correction_verified ani domknięcia
-tego etapu. W tej analizie nie zmieniono kodu ani przechwyceń użytkownika.
+The release of 0.26.1: Debug and Release was built MSVC 19.51 / CMake / Ninja. Other previous
+vendor warnings about std::filesystem::u8path; new files did not report warnings. ZIP has
+exactly six permitted files; CRC is correct, by default content with Release, a
+source-compatible manifest. Size of 763530 B; SHA256
+b742c0fbbdd42fa4976acf5875a59cdfdd03f30186bd3b297563d24c1e1fbc44. No new F8 trial was
+performed in the game. One-time control files and previous ZIP 0.26.0 were removed after
+checking the new package.
 
 
-## 0.27.0 / cvdc.31 — first-use i bezpieczny odczyt shaderem
+## 0.26.2 — closing two audit gaps with review
 
-Powyższy zakres analizy został zaakceptowany. Implementacja zastępuje pomysł
-bezpośrednich barier COPY_SOURCE na oryginalnych teksturach odczytu: podczas
-review wykazano, że scalanie kontekstów może poszerzyć wymagania flag odczytu
-już po nagraniu body. Powrót do węższego local state byłby wtedy niepoprawny,
-a późniejsze odrzucenie dowodu nie cofnęłoby błędnej komendy GPU. Użytkownik
-osobno zaakceptował własny shader bez zmiany stanu źródła.
+Host cvdc.30; public camera API 4 and JSON32 remain structurally consistent. Shaders,
+tolerances, limits and compliance criteria have not been changed.
 
-Pliki: istniejące engine_250.hpp, render_flow.cpp i internal.hpp (nie istnieje
-osobny render_flow.hpp), instance_mask.cpp/.hpp, rg_host.h, wspólny CMake oraz
-frame_readback.cpp/capture.cpp kolektora. Własny HLSL pozostaje osadzony w pliku
-instance_mask.cpp; CMake generuje wyłącznie robocze nagłówki VS/PS w build.
-Host cvdc.31, camera API5, JSON33; stare pole rg_host oraz prefiks rg_camera_depth
-pozostają zgodne. Wrapper audit respektuje struct_size starszego klienta.
+- instance_mask.cpp: 65. a separate sub-strain when intercepted sets the first permanent error
+  171=subresource_limit before losing the story. The next barrier does not remove the error.
+  Outside the capture window, the story remains unknown without a certificate. The enum value
+  has been added to rg_host.h and the error name in frame_readback.cpp.
+- engine_blocks.cpp / instance_mask.cpp/.hpp: the acceptance of SetTag is separated from the
+  confirmation Evaluate. Begin cancels the earlier depth link and gives the internal token.
+  Finish only approves it after the original and control return of frame/view/token/viewport,
+  one evaluation and invariability of constants and tags. The listy/zasobu binding and tag
+  acceptance are still required. The second Evaluate, original error, change of observation,
+  cancellation and old token do not confirm the depth. The series will survive the rearm; the
+  token and test counter are zeroed at the retire. The original is called without mutex; the
+  commit is outside of g_slMutex. For the lifecycle 0 we do not read the expired tag again,
+  and the lifecycle 2 also expires at the error.
 
-Odczyt native map: nagłówek 32 B, węzeł 20 B (next/hash/key/StateRange),
-kontrola powtarzanego nagłówka i wpisu, ograniczone przejście łańcucha. Tablice
-subresource mają ptr/uint32 capacity/uint32 used (A1FDA8), nie 16-bitowy used.
-Zapis first/count w StateRange pozostaje 16-bitowy. Brak, sentinel lub niezgodna
-lokalna wymagana domena nie tworzą stanu. Aktualne TextureRef wskazuje tę samą
-przypiętą teksturę COM. Przed i po resolverze sprawdzamy także COM bieżącego
-kontekstu, aby pooling kontekstów nie przywiązał nowej listy do starego pinu.
+Prior to the one-time revision, the reading of the actual functions showed no error for
+65. substock and six incorrect positive statuses in Evaluate scenarios.
+After the change, the border control includes 64 entries, repeated entry, overflow, recovery
+without erasure, booking and loss of history outside the capture. Twelve Evaluate scenarios
+have passed with modeled native responses: correct single evaluation, duplicate, change of
+tags/fixed, nesting, error, cancellation, frame change, lifecycle 0/2, lack of certificate
+during the original and late termination before the warning. The current function code has
+been verified without adding a permanent set of tests. This is not an attempt by
+GPU/Streamline in the game.
 
-337F20 obserwujemy w trzech zweryfikowanych callerach: 3E679D, 3E70AB i C3F1BE.
-Whole-sender 3E6CFC / caller 22EFB73 zachowuje kontekst scalania przez TLS.
-Callery sprawdzono także pod kątem żywych rejestrów volatile; oryginały wywołujemy
-bez naszych mutexów. Rezerwacja odcinka przed oryginałem pozwala obserwować
-rzeczywistą barierę z resolvera; brak potrzeby przejścia wynika z odczytanego
-stanu, nie z braku callbacka. Transfer bez własnego first-use wymaga dokładnej
-kotwicy jawnej historii prefixu. Sam lokalny wpis albo dowolny równy payload
-innej listy nie wystarczy. Ścieżki zoptymalizowane bez wymaganego świadka pozostają
-niepotwierdzone; nie zastępujemy ich stanem zgadywanym.
-
-Queue ExecuteCommandLists slot10 zamraża generacje przed oryginałem i po nim
-zapisuje rzeczywiste uporządkowanie na tej samej kolejce direct. Nakładanie,
-duplikat, odwrotna kolejność, reset i stary epoch blokują certyfikat. Licznik
-aktywnych wywołań obejmuje także okres poza arm, aby rearm nie ukrywał starej
-pracy. Claim i każdy odcinek wchodzą do istniejącego budżetu 131072 wpisów;
-8 slotów / 256 odcinków jest ograniczeniem pamięci, nigdy zgodą na skrócenie.
-Przepełnienie ma reason172 i odrzuca capture. Anulowanie zwalnia wpisy i oddaje
-COM do retire poza mutexem. Brak rozliczenia zachowuje status pending/unavailable,
-nie potwierdza correction_verified.
-
-Własny PS Load/asuint używa prywatnego RTV R32_UINT i SRV źródła float; oryginalna
-tekstura nie dostaje barier. Dopuszczalne PSR/read unions pochodzą z obserwacji.
-Target ModifyDepth nadal wymaga dokładnego DEPTH_WRITE. Odtwarzamy graphics
-root/tables, compute tables, heaps, PSO, OM, viewport/scissor i topology. Compute
-root/constants/root descriptors nie są zmieniane przez ten przebieg. Zmiana
-heaps unieważnia obie domeny tabel, dlatego compute ma osobną obserwację29/31.
-SetPipelineState1 slot75 unieważnia wiedzę o graphics PSO. Slots i QI wersji4
-zweryfikowano w używanym Windows SDK; starsze/interfejsy o innej tożsamości nie
-uruchamiają własnego przebiegu. Natywny GSroot zawiera wyłącznie tables:
-1.0: 108c7e0 -> 108cb24 -> 108cba4; 1.1: 2fa4ddc -> 2faa154 -> 2faa020.
-Oba creatory zapisują device+1410638; helpers wpisują pełny parametr32B type0.
-Nie przenosimy tego założenia na dowolny root innego moda lub innej wersji gry.
-
-API/JSON zachowuje trzy state_proofs, nazwane reason, źródło i anchor, local/
-first/resolved state, generację i submission_verified. Odczyt jest oddzielony
-od certyfikatu; source_read_shader_recorded nie oznacza zgodności. Pełne
-porównania wszystkich pikseli input/replay/tag, GPU CBV, markerów, fence,
-kamery i Evaluate pozostają bez zmian. Sam zgodny obraz nie omija dowodu.
-
-Weryfikacja przed wydaniem:
-- Rzeczywiste funkcje depthReadPipeline/prepareDepthRead/recordDepthRead i shader
-  uruchomiono na D3D12 WARP z włączoną warstwą debug. R32_FLOAT 19x11,
-  R32_TYPELESS 1485x835 i R32G8X24_TYPELESS 19x11 przeszły pełne porównania bitów,
-  także 0/-0, denormal, największy skończony float i dane zmienne przestrzennie.
-  Kolejny draw i dispatch bez ponownego wiązania potwierdziły odtworzenie GS/CS,
-  także oryginalnego celu/scissor. Brak błędów ERROR/CORRUPTION debug layer.
-- Jednorazowe fixture rzeczywistych stateMap/rangeState/stateCovers,
-  verifyStatePath/stateExecuteLists/native_state_barriers sprawdziły kolizje,
-  cykl, układ/liczniki, sentinel, read unions, brak bariery, split/aliasing,
-  kolejność w jednej i kilku paczkach, duplikat, overlap, Reset i limit list.
-  COM pochodził z WARP; zdarzenia silnika i wywołanie kolejki były modelowane.
-  Nie jest to wykonanie resolvera gry ani dowód całego łańcucha runtime.
-- Rzeczywisty wrapper API przeszedł canary starego prefiksu i odrzucenie zbyt
-  małego struct_size. Eksport CameraJson sparsowano ściśle, sprawdzając nowe
-  role/reason/ID, boolean i null dla niefinitywnej liczby.
-- Dwa niezależne review nie znalazły nowych blokujących błędów po poprawkach
-  COM/generacji i odtwarzania compute tables. Dodatkowy audyt GSroot potwierdzono
-  lokalnym EXE. Próby są jednorazowe i nie tworzą stałego frameworka testów.
-
-Odbiór gry pozostaje do wykonania po instalacji paczki: wymagamy realnego
-state_proofs_verified oraz pełnych liczników porównań, osobno zgodnej kamery.
-Nie deklarujemy jeszcze correction_verified dla żadnego nowego ujęcia gry.
+A re-independent review found no blocking errors in both amendments; it also checked
+duplikaty/zagnieTokens, tokens, lifecycles, and order of Mutexes. 19.51 / CMake / Ninja; other
+known vendor warnings std::filesystem::u8pathZIP has six permitted files, correct CRC and
+content identical byte to Release and source manifesto. Size 763802 B; SHA256
+e5c95f51629a89bbf427be7e3d59eed9cdf2e338a52c133353675815f485c038No rehearsal in the game.
+One-time control files and ZIP 0.26.1 removed after verification of the new package.
 
 
-Wydanie 0.27.0: Debug i Release zbudowane MSVC 19.51 / CMake / Ninja.
-Pozostały wyłącznie istniejące ostrzeżenia vendor u8path; nowe porównanie enum
-nie generuje już ostrzeżenia signed/unsigned. ZIP ma sześć dozwolonych plików,
-poprawne CRC, oba DLL identyczne z Release i manifest identyczny ze źródłem.
-Rozmiar 778405 B; SHA256
-6b7fd484914536b7ee38c3c268e70350e661b7d7339208408d08ec62876d51e2.
-Po walidacji usunięto jednorazowe pliki kontrolne, staging CPack i zastąpiony
-ZIP0.26.2. Zachowano dane użytkownika oraz niezwiązane katalogi build.
+## Reconnaissance after the 0.26.2 test — first use of textures (2026-11-16)
+
+Scope: Local EXE analysis 2.5 and the proposed amendment; without implementation or new
+package. Both completed shots 13:10:00 / 13:10:22 have reason=13 (no resource in DLSS history)
+and producer_reason=163 (no entry state ModifyDepthIt didn't happen. replay/porescrow; these
+are not depth differences.
+
+The EXE confirms the following mechanism, which the earlier registry omitted.
+
+- TransitionTexture 337264 calls 337380 on the context tracker at +538. A new
+  entry receives state sentinel 80000000. The first-use path 3375DB -> 337C78
+  records the requested state in tracker+70 (context+5A8) and the current local
+  state in the entry, without calling the barrier enqueue function 3377D0.
+  Per-subresource paths use the analogous deferred array at tracker+D0.
+- FlushPendingBarriers 3E3BB4 reads only context+528/+534 and calls COM
+  ResourceBarrier through vtable+D0 (slot 26). It leaves the +5A8 map unresolved.
+  A flush alone is therefore insufficient to populate our Binding.states.
+- The first-use resolve path is 3E66DC -> 337F20. It uses the shared device state
+  registry at +1AE39C8 and a separate context prepared for barriers. 3E7B5C
+  iterates contexts. 22EF830 calls this step when assembling work. 3E6CFC merges
+  requirements from two context sets. Evaluate their actual submission order.
+- ModifyDepth Execute 7F476C retrieves geometry 61F178D4 and modified DEBF0C27.
+  The recorded graph confirms both requests in PostGBufferOverrides/m5.
+- ApplyDLSS Execute 77E4C8 obtains DEBF0C27. Tag wrapper 2E8175C calls slSetTag at
+  2E818D9 and TransitionTexture at 2E818F0. For the input depth tag (caller
+  228F404, type=0, read flag=1), it passes C0. This observation applies to the
+  audited engine path. Require separate state evidence for other variants.
+
+Cause of the gap: Binding.states is history explicit only one barrier listy/generacji. It does
+not contain the local state of the first use known to the engine, accounted for later. Enlarge
+the register, remove the old pins or reflush do not add this missing road. Historical logs
+frames do not store tables of natives or prologues: the mechanism itself is confirmed
+statically; the certificate of its execution for a specific capture must be collected.
+
+Proposed implementing scope (for approval):
+1. engine_250.hpp: verified points and layout for this version of the game.
+   render_flow.cpp/.hpp: read the current local state and first use with the identity of
+   TextureRef/COM, kontekstu/listy/generacji and the plane. Do not use the later global state
+   or sentimental as COMMON.
+2. Watch the settlement of the first use and connect to the actual work prepared before the
+   list. It requires proof of transition or verified lack of need to change the state, with
+   control of the same identity and generation. Do not move the state from any other list
+   according to CPU time.
+3. instance_mask.cpp: copies use the observed local state, retain the exact flags and the
+   original state after the copy. The proof is pending for the control of
+   rozliczenia/submission and the existing markers/fence. No required proof can be created by
+   correction_verified. Reveal the origin and result of the proof in API/metadanych while
+   maintaining the old prefix and versioning. Keep all comparisons of images, replay, cameras
+   and Evaluate. The new road concerns the confirmed first use. It cannot be a general
+   fallback after overflow, split/aliasing nor a loss of history. Such previous rejections
+   remain valid until there is no separate complete proof; the current native entry itself
+   does not erase the cause of the unknown state.
+
+The reception must show real copies and complete comparison counters for both textures, not
+only lack of reason=13/163. Verify also no-op first use, separate barrier list, Reset/ponowne
+use context and explicit lack of proof. Without runtime we do not declare a confirmed
+correction_verified or a close of this stage. In this analysis no change of the code or user
+capture has been made.
 
 
-## Rozpoznanie po trzech ujęciach 0.27.0 — 2026-11-16, bez nowego buildu
+## 0.27.0 / cvdc.31 — first-use and safe Shader reading
 
-Materiały: capture 14:49:14 / 14:49:20 / 14:49:27, frame126950 /127290 /127557,
-logi obu DLL z sesji14:38:07. Wszystkie JSON33 kompletne, kamera GPU/Streamline
-potwierdzona; source_read_shader_recorded=false, state_proofs wszystkie wyzerowane,
-producer_reason163, snapshot reason13, zero porównań i brak dlss_input_depth.dds.
-Nie jest to różnica pikseli ani odrzucenie markera nagranej kopii.
+This range of analysis has been accepted. The implementation replaces the idea of direct
+barriers COPY_SOURCE on the original reading textures: during the review, it has been shown
+that merging contexts can extend the requirements of the read flags after the body has been
+recorded. Returning to a narrower local state would then be incorrect, and subsequent
+rejection of proof would not reverse the error of the GPU command. The user separately
+accepted his own shader without changing the source's state.
 
-Co da się dokładnie wywnioskować z zapisu:
-- Odmowa następuje w captureTextureState przed native_texture_state. Ta druga
-  zeruje wynik i ustawia reason1 natychmiast przy wejściu; taki reason nie występuje.
-- g_bindingFailure wyklucza końcowy odczyt: audit_readback_failed=false i brak
-  szczegółowego reason błędu rejestru. Pozostają stateHistoryInvalidated lub
-  istniejący wpis zasobu bez znanego stanu plane0/all. Kod zwraca false przed
-  zapisaniem rozróżnienia i dlatego żadnego z tych dwóch warunków NIE WOLNO
-  przedstawiać jako indywidualnie zaobserwowanej wartości dla historycznych ujęć.
-  Proces gry nie był już uruchomiony podczas analizy; stan RAM nie jest dostępny.
+Files: existing engine_250.hpp, render_flow.cpp and internal.hpp (there is no separate
+render_flow.hpp), instance_mask.cpp/.hpp, rg_host.h, common CMake and
+frame_readback.cpp/capture.cpp collector. The own HLSL remains embedded in the file
+instance_mask.cpp; CMake generates only working headers VS/PS in build. Host cvdc.31, camera
+API5, JSON33; the old field rg_host and prefix rg_camera_depth remain consistent. Wrapper
+audit respects struct_size of the older client.
 
-Potwierdzone problemy konstrukcji / dalsze blokady (kod + lokalny EXE2.5):
-1. instance_mask.cpp barriers: dowolny ALIASING kasuje WSZYSTKIE states listy
-   i ustawia stateHistoryInvalidated aż do Reset. Dotyczy także bariery bufora
-   lub innej tekstury. captureTextureState i recorded_texture_state nie dopuszczają
-   wtedy drogi native/anchor. native_state_barriers także odrzuca dowód przy
-   dowolnym aliasingu w prefixie bez sprawdzania zasobu/etapu. Nie jest to precyzyjna
-   kontrola żywotności przechwytywanej tekstury.
-2. SRenderFlow HandleRequest334A34 w fazie2 obsługuje zdarzenie początku życia
-   tekstury przez334B51->3E3540 (bufor:334B58->3E8C04). 3E3540 tworzy rzeczywistą
-   barierę ALIASING (3E35A3 type1, Before+E8, After+F0), kolejkuje3377D0 i woła
-   3E380C z konkretnym TextureRef. 3E380C po aliasingu tworzy/odnajduje lokalny
-   StateRange (3E3830), pod blokadą czyta globalny wpis (3E3854) i przepisuje go
-   do LOCAL current map (3E386A..3E38B1). Brak globalnego wpisu ma w samym silniku
-   gałąź zerowania3E3865, lecz mod NIE może zgadywać tej wartości bez świadectwa
-   rzeczywistego wykonania i kontroli tożsamości. Ten mechanizm nie tworzy mapy
-   first-use. Następny TransitionTexture może być no-op, zatem nie będzie COM
-   bariery przejścia ani first-use. native_texture_state wymaga obu current
-   i first-use map, więc odrzuci tak prawidłowo zasianą teksturę reason2.
-   Trzeba zebrać pełny dowód samego aliasowania/zasiania i późniejszego zużycia;
-   samo usunięcie stateHistoryInvalidated byłoby niepoprawne i niewystarczające.
-3. captureTextureState blokuje native także gdy states.contains(resource), nawet
-   jeżeli obserwacja dotyczy wyłącznie innej płaszczyzny (np. stencil plane1).
-   Należy odróżnić brak wiedzy o plane0 od split/utraconej historii plane0;
-   nie akceptować tego przez usunięcie blokady dla wszystkich istniejących wpisów.
-4. stateResolve odrzuca prefix==effective jako reason19. Rozliczenie 337F20
-   jest jednak legalnie in-place:3E709A..3E70A6 przekazuje target=ctx oraz
-   destination=source=ctx+538. Po wcześniejszym transferze dowodu na taki prefix
-   obecny kod odrzuci zakotwiczenie na tej samej liście. Nie wolno zastąpić tego
-   self-edge w DAG ani dopuścić prefixIndex==bodyIndex; kotwiczenie stanu w ramach
-   istniejącego nagrania i relacja prefix->body są różnymi rodzajami dowodu.
-5. Brak first/global map i nieobsługiwany resolver są łączone w zbyt ogólne
-   przyczyny. Brakuje także jawnego wyniku wczesnej kontroli historii oraz detalu
-   depthReadBindings/prepareDepthRead. reason_name=none przy nieuruchomionej
-   próbie nie wyjaśnia braku dowodu. W następnej uzgodnionej implementacji każdy
-   warunek musi zachowywać własny reason i informację, czy został wykonany.
+Reading native maps: 32 B header, 20 B (next/hash/key/StateRange), control of repeated header
+and entry, limited string transition. Subresource plates have ptr/uint32 capacity/uint32 used
+(A1FDA8), not 16-bit used. Write first/count in StateRange remains 16-bit. None, sentimental
+or incompatible local domain required does not form a state. Current TextureRef indicates the
+same fastened COM text. Before and after resolver we also check the COM current context so
+that the popoling contexts do not attach a new list to the old pin.
 
-Sprawdzono także dalszy przebieg: source format19 jest obsługiwany przez prywatny
-shader (próba WARP z poprzedniego etapu), extenty1485x835 są zgodne, lifecycle1,
-jednoznaczny Evaluate i jego lista/token/viewport przechodzą istniejący niezależny
-certyfikat kamery. Producer draw jest jeden, znany shader i wcześniej sprawdzane
-root/DSV/SRV/viewport/scissor przechodzą do kontroli stanu. Nie ma dowodu overflow.
-Po blokadzie stanu nie wykonano kontroli depthReadBindings/pełnego setupu/replay,
-rozliczenia nowych claimów i pełnych porównań; ich runtime wyniku NIE da się
-odtworzyć z tych capture. Nie deklarujemy, że wszystkie dalsze warunki przejdą.
+337F20 is observed in three verified callers: 3E679D, 3E70AB and C3F1BE. Whole-sender 3E6CFC /
+caller 22EFB73 retains the context of merging by TLS. Callers have also been tested for live
+volatile registers; the originals are called without our muxes. Prefixing the episode before
+the original allows you to observe the real barrier from the resolver; no need for transition
+results from the read condition, not from the lack of callback. Transfer without your own
+first-use requires an exact anchor of explicit prefix history. The local entry or any equal
+payload of another list is not enough.
 
-Wniosek: problemem jest niepełny model pochodzenia stanu/lifetime, nie shader
-kopiujący ani potrzeba większych tolerancji. Zakres następnej poprawki wymaga
-obsługi konkretnych epok aliasingu i natywnego zasiania, rozdzielenia plane0,
-zakotwiczenia in-place oraz szczegółów wszystkich bramek. Zachować overflow,
-split, null/wildcard aliasing bez dowodu, kontrolę COM/generacji, submission,
-markery/fence i wszystkie porównania. Nie zmieniono kodu ani nie wykonano buildu.
+Queue ExecuteCommandLists slot10 freezes generations before and after the original and stores
+the actual order on the same direct queue. Applying, duplicate, reverse order, reset and old
+epoch block the certificate. The active call counter also includes a period outside of the
+army so that the rearm does not hide the old work. Claim and each episode enter into the
+existing budget of 131072 entries; 8 slots / 256 episodes is a memory limitation, never
+permission to shorten. The overflow has a reason172 and rejects the capture. Cancellation
+slows the entries and returns COM to the retire outside of the mutex. No settlement retains
+the status of pending/unavailable, does not confirm correction_verified.
+
+Own FVC Load/asuint uses private RTV R32_UINT and SRV sources float; the original texture does
+not get barriers. PSR/read The unions come from observation. Target ModifyDepth still needs
+exact DEPTH_WRITEWe're playing graphics. root/tables, compute tables, heaps, PSO, OM,
+viewport/scissor and topology. root/constants/root descriptors are not changed by this
+process. The change in heaps invalidates both domains of the tables, therefore compute has a
+separate observation29/31. SetPipelineState1 slot75 invalidates PSO graphics knowledge. Slots
+and QI version4 were verified in the used Windows SDK; starsze/interfejsy The native GSroot
+contains only tables: 1.0: 108c7e0 -> 108cb24 -> 108cba4; 1.1: 2fa4ddc -> 2faa154 -> 2faa020.
+Both creators save the device+1410638; helpers enter the full parameter32B type0. We do not
+transfer this assumption to any root of any other mod or other version of the game.
+
+API/JSON retains three state_proofs, named Reason, Source and Anchor, local/ first/resolved
+state, generation and submission_verified. The reading is separated from the certificate;
+source_read_shader_recorded does not mean compatibility. Full comparisons of all
+input/replay/tag pixels, GPU CBV, markers, fence, cameras and Evaluate remain unchanged.
+
+Verification before issue:
+- The actual functions of depthReadPipeline/prepareDepthRead/recordDepthRead and Shader were
+  launched on D3D12 WARP with the debug layer on. R32_FLOAT 19x11, R32_TYPELESS 1485x835 and
+  R32G8X24_TYPELESS 19x11 have undergone full bit comparisons, including 0/-0, denormal, the
+  largest finished float and spatially variable data. Another draw and dispatch without
+  re-binding confirmed the reproduction of GS/CS, also the original celu/scissor. No errors
+  ERROR/CORRUPTION debug layer.
+- One-time real fixture stateMap/rangeState/stateCovers,
+  verifyStatePath/stateExecuteLists/native_state_barriers checked collisions, cycle,
+  layout/counts, sentimental, read unions, no barrier, split/aliasing, order in one and
+  several packs, duplicate, overlap, Reset and list limit. COM came from WARP; engine events
+  and call queues were modeled. This is not the execution of the game resolver or proof of the
+  entire runtime chain.
+- The actual wrapper API passed the canary of the old prefix and the rejection of the too
+  small struct_size. CameraJson exports were parsed strictly, checking the new role/reason/ID,
+  boolean and null for an infinite number.
+- Two independent reviews did not find new blocking errors after the COM/generacji fixes and
+  playing compute tables. An additional GSroot audit confirmed the local EXE. Trials are
+  one-time and do not form a permanent test framework.
+
+The reception of the game remains to be performed after installing the package: we require
+real state_proofs_verified and full comparison counters, separately compatible camera. We do
+not yet declare correction_verified for any new game shot.
 
 
-## 0.28.0 / cvdc.32 — implementacja poprawnej drogi alias/reseed
+0.27.0 edition: Debug and Release built MSVC 19.51 / CMake / Ninja. Only existing vendor
+u8path warnings remain; the new enum comparison no longer generates signed/unsigned. ZIP
+warnings has six authorised files, correct CRC, both DLL identical to Release and manifest
+identical to the source. Size of 778405 B; SHA256
+6b7fd484914536b7ee38c3c268e70350e661b7d7339208408d08ec62876d51e2. After validation, disposable
+control files, staging CPack and replaced ZIP0.26.2. The user data and unrelated build
+directory have been preserved.
 
-Uzgodnione poprawki wykonano w istniejących plikach, bez nowego frameworka.
-API6 dopisuje cztery pola diagnostyczne na końcu rg_camera_depth; JSON34.
-Zachowano prefiksy API4/API5, pozostałe ABI i przypiętą bazę upstream/SDK.
 
-Dowód pochodzenia aliasu:
-- Whole sendery3E3540(texture) /3E8C04(buffer), sig void(bool,u32 after,u32 before),
-  oraz faktyczne reseed3E380C(global,local,id), return3E35F9. Callery/rejestry
-  volatile sprawdzono w lokalnym EXE2.5; nie powtarzamy wcześniejszego błędu R10.
-- Texture ledger powstaje przy wejściu do reseed, już po append3377D0. Buffer
-  ledger po oryginalnym senderze: po append3377D0 brak flush/zmiany listy,
-  wyłącznie operacje map CPU pod natywną blokadą. Zapisujemy ostatni pending
-  index, pełną barierę32B, kontekst, COMlist/gen i zasoby Before/After.
-- COMflush3E3BB4 czyta pendingptr+528/count+534, a powrót3E3BDB poprzedza
-  wyzerowanie count. Observer wymaga tego callera, tych samych ptr/count,
-  indeksu i pełnego payloadu. Wpis zużywamy raz; pozostałe świadectwa tej
-  listy/generacji wygasają po callbacku, także przy nieznanym flush.
-- Tylko rozpoznany native alias ogranicza unieważnienie STANÓW do wskazanych
-  ID. To nie jest niezależny audyt fizycznego heap nonoverlap. Dla przechwytywanej
-  tekstury nadal wymagamy własnego żywego TextureRef/COM, stanu lokalnego,
-  klatki i zatwierdzonego grafu/okna życia oraz dowodu GPU/submission.
-  Niekwalifikowany alias z NULL nadal unieważnia całą historię i seed.
-- Seed zbieramy tylko dla nazwanych geometry/modified depth, wybranej klatki
-  i main view, od początku arm (nie dopiero po pierwszym claim). Obserwacja
-  rzeczywiście wykonanego reseed, poprawne COM/gen przed/po oraz rzeczywista
-  zakwalifikowana bariera są obowiązkowe. Wynik local=0 może pochodzić z native
-  missing-global branch, lecz sam brak wpisu nie jest przyzwoleniem na COMMON.
-  Brak wykonania/świadka, zmiana stanu i niejednoznaczność mają osobne reason.
+## Recognition after three shots of 0.27.0 — 2026-11-16, without new build
 
-Poprawki pełnej ścieżki:
-- Bounded tombstones obejmują również wcześniej nieśledzone explicit endpoints.
-  Plane1 bez wiedzy o plane0 nie blokuje native proof plane0. Split i utrata
-  historii nie są uzdrawiane przez taki fallback. Preserve0 nie omija limitu64.
-- count0 zatrzymuje native lookup przed starymi buckets, zgodnie z1DC4F4.
-- In-place jest osobną kotwicą, nie self-edge. Wymaga wcześniejszego transferu
-  oraz prefix-before-body. Zero-edge in-place nie potwierdza bariery dopisanej
-  po snapshotcie. Końcowy stan prefixu musi nadal pokrywać wymaganie body;
-  sama wcześniejsza zgodna bariera nie wystarczy po dalszej zmianie stanu.
-- Oba natywne compute-root creatory108C954/2FA4C28 używają tych samych
-  tables-only helpers co graphics. Camera/palette/constants/merge przywracają
-  savedcompute root/tables po heaps, z własnej kopii Binding. Nie używają
-  nativeRestoreState do wybierania innego root; bezpośrednie COM przywrócenie
-  pozostawia native root cache bez zmian. Nieznany layout blokuje przed komendami.
-- ExecuteBundle unieważnia dodatkowe dziedziny stanu. Bazowe committed zasoby
-  maski/scene liczone są przez GetResourceAllocationInfo, bez zwiększania512MiB.
-  Ledger i seeds zużywają istniejące131072 wpisy; limit1024/listę zachowany,
-  MaxStateClaims8 i MaxStateEdges256 pozostają. Retire obejmuje wszystkie piny.
-- API6/JSON34/logDepthsetup pokazuje osobno etap przygotowania oraz konkretną
-  bramkę bindings. status0 to not_attempted; brak dowodu nie wygląda jak sukces.
-  Zachowano wszystkie obrazy, pełne bitowe porównania, CBV, markery/fence,
-  lifecycles, token/unikalne Evaluate oraz tolerancje skinningu/world.
+Materials: capture 14:49:14 / 14:49:20 / 14:49:27, frame126950 / 127290 / 127557, both session
+logs14:38:07. All JSON33 complete, GPU/Streamline camera confirmed;
+source_read_shader_recorded=false, state_proofs all zero, producer_reason163, snapshot
+Reason13, zero comparisons and no dlss_input_depth.dds. This is no pixel difference or
+rejection of the recorded copy marker.
 
-Sprawdzenia rzeczywistego kodu, wykonane jednorazowo przed wydaniem:
+Which can be accurately deduced from the record:
+- Refusal occurs in captureTextureState before native_texture_state. The latter will zero the
+  score and set the reason1 immediately at the input; such a reason does not occur.
+- g_bindingFailure excludes the final readout: audit_readback_failed=false and no detailed
+  register error reason. They remain stateHistoryInvalidated or the existing resource entry
+  without the known plane0/all. state The code returns false before writing the distinction
+  and therefore none of the two conditions are to be presented as an individually observed
+  value for historical shots. The game process was no longer running during the analysis; RAM
+  status is not available.
+
+The source and local EXE2.5 confirm these design issues and remaining blockers.
+
+1. In instance_mask.cpp, any ALIASING barrier clears all list states and sets
+   stateHistoryInvalidated until Reset, even when it concerns a buffer or another
+   texture. captureTextureState and recorded_texture_state then reject the
+   native/anchor path. native_state_barriers also rejects any aliasing in the
+   prefix regardless of the resource or stage. The capture needs a resource- and
+   stage-specific lifetime check.
+2. SRenderFlow HandleRequest334A34 phase 2 handles a texture lifetime start via
+   334B51->3E3540, or 334B58->3E8C04 for a buffer. 3E3540 creates the actual
+   ALIASING barrier (3E35A3 type1, Before+E8, After+F0), enqueues it at 3377D0,
+   and calls 3E380C with the precise TextureRef. After aliasing, 3E380C creates or
+   finds the local StateRange at 3E3830, reads the global entry under the lock at
+   3E3854, and writes the local current map at 3E386A..3E38B1. The engine's
+   3E3865 zeroing branch handles a missing global entry, and the mod requires
+   execution and identity evidence before using that result. This path does not
+   create a first-use map. A subsequent TransitionTexture may be a no-op, with
+   neither a COM transition nor a first-use entry. native_texture_state requires
+   both current and first-use maps and would reject a correctly seeded resource
+   with reason2. Collect complete evidence of aliasing, seeding, and later
+   consumption before admitting this path.
+3. captureTextureState blocks native access whenever states.contains(resource),
+   including when the observation only concerns another plane such as stencil
+   plane1. Distinguish unknown plane0 from split state or lost history on plane0.
+   Keep checks for existing entries.
+4. stateResolve rejects prefix==effective with reason19, but 337F20 can resolve
+   in place. 3E709A..3E70A6 passes target=ctx and destination=source=ctx+538.
+   The current code rejects anchoring on the same recorded list after transferring
+   evidence to that prefix. An in-list anchor and a prefix->body dependency are
+   distinct. Keep self-edges out of the DAG and disallow prefixIndex==bodyIndex.
+5. Missing first/global maps and unsupported resolvers share overly broad
+   reasons. Early history checks and depthReadBindings/prepareDepthRead details
+   also need explicit results. reason_name=none on an unattempted read does not
+   explain the missing evidence. The next agreed implementation must retain a
+   reason and evaluation status for each condition.
+
+The review also checked the downstream path. The earlier WARP test established
+private shader support for source format19. Extents1485x835 match, and lifecycle1,
+the unambiguous Evaluate, and its list, token, and viewport pass the independent
+camera certificate. There is one producer draw with a known shader. The previously
+verified root, DSV, SRV, viewport, and scissor reach the state check. There is no
+observed overflow. The state rejection stopped depthReadBindings, full setup and
+replay, new claim resolution, and complete comparisons. Their runtime results
+remain unverified in these captures.
+
+Conclusion: The problem is the incomplete model of origin stanu/lifetime, not a copyshader,
+nor the need for greater tolerances. The scope of the next amendment requires the handling of
+specific eras of aliasing and native planting, separation of plans0, in-place anchors and
+details of all wickets. Keep overflow, split, null/wildcard aliasing without proof, control of
+COM/generacji, submission, markery/fence and all comparisons.
+
+
+## 0.28.0 / cvdc.32 — implementation of the correct road alias/reseed
+
+The agreed amendments were made in existing files, without a new framework. API6 adds four
+diagnostic fields at the end of rg_camera_depth; JSON34. Prefixes of API4/API5, other ABIs and
+attached base upstream/SDK. were preserved.
+
+Proof of origin of the alias:
+- Whole senders3E3540(texture) /3E8C04(buffer), sig vod(bool,u32 after,u32 before), and actual
+  reeseed3E380C(global,local,id), returnn3E35F9. Callery/rejestry volatile was tested in local
+  EXE2.5; we do not repeat an earlier R10 error.
+- Texture ledger is created at the entry to resed, already after the application3377D0. Buffer
+  ledger after the original sender: after the application3377D0 no flush or list change, only CPU
+  map operations under native lock. We save the last loading index, full barrier32B, context,
+  COMlist/gen and resources Before/After.
+- COMflush3E3BB4 reads pendingptr+528/count+534 and return3E3BDB before zeroing the count. The
+  Observer requires this caller, the same ptr/count, index and full payload. We use the entry
+  once; the remaining certificates of this listy/generacji expire after callback, also at
+  unknown flush.
+- Only a recognized native alias limits the nullification of the STATE to the indicated ID.
+  This is not an independent physical audit of the heap nonoverlap. For the intercepted
+  texture we still require our own live TextureRef/COM, local state, frame and approved
+  grafu/okna of life and evidence of the GPU/submission. Unqualified alias from NULL continues
+  to invalidate the entire history and seed.
+- Seed is collected only for geometry/modified depths, selected frame and main view, from the
+  beginning of the arm (not only after the first claim). The observation of the actual resed,
+  correct COM/gen before or after and the actual qualified barrier are mandatory. The result local=0
+  can come from native missing-global branch, but the lack of entry itself is not a permission
+  for COMMON. No performance/witness, change of state and ambiguity have a separate reason.
+
+Full Path Amendments:
+- Bounded tombstones also include previously untraceable exploit endpoints. Plane1 without
+  knowledge of plane0 does not block native proof plane0. Split and history loss are not
+  healed by such fallback. Preserve0 does not bypass the limit64.
+- count0 stops native lookup before old pickets, according to 1DC4F4.
+- In-place is a separate anchor, not self-edge. It requires prior transfer and
+  prefix-before-body. Zero-edge in-place does not confirm the barrier added after snapshot.
+  The final state of the prefix must continue to cover the body requirement; the earlier
+  compatible barrier itself is not enough after further state change.
+- Both native compute-root creatory108C954/2FA4C28 use the same tables-only helpers as
+  graphics. Camera/palette/constants/merge restore savedcompute root/tables after heaps, with
+  its own copy of Binding. They do not use nativeRestoreState to select another root; direct
+  COM restoration leaves the native root cache unchanged. Unknown layout blocks from commands.
+- ExecuteBundle invalidates additional domains of the state. The base committed resources of
+  mask and scene are counted by GetResourceAllocationInfo, without increasing the 512 MiB limit. Ledger and
+  seeds consume existing131072 entries; limit1024/liste preserved, MaxStateClaims8 and
+  MaxStateEdges256 remain. Retire includes all pins.
+- API6/JSON34/logDepthsetup shows separately the preparation stage and the specific bindings
+  goal. status0 is not_attempted; no proof looks like success. All images, full bit
+  comparisons, CBV, markery/fence, lifecycles, token/unikalne Evaluate and skinning/world.
+  tolerances have been preserved.
+
+Verification of the actual code, made one time before issue:
 - Fixture functions captureTextureState/barriers, native alias/reseed/ledger,
-  native_texture_state/stateResolve/stateExecuteLists/snapshot/cancel. Engine
-  calls i konteksty modelowane, COMidentity z WARP. Przeszły: pending alias bez
-  świadka, poprawny seed bez first-use, rozpoznany alias innego zasobu, nieznany
-  caller/wildcard, tombstones, plane1-only, granica64, transfer->in-place->ordered
-  submission, brak bariery, późna zmiana stanu prefixu, Reset, utrata historii
-  i zbilansowanie budżetu po cancel. Fixture wykrył dwie luki (count0 oraz brak
-  kwalifikacji źródła przy ustawianiu seed.barrierSeen); po naprawie oba scenariusze
-  odrzucają nieprawidłowy dowód, a przypadki dodatnie przechodzą.
-- Rzeczywiste restoreComputeTables uruchomiono na D3D12 WARP: inny prywatny root
-  i heap, potem przywrócenie oryginału i dispatch bez ponownego wiązania tabel.
-  Wynik uint32 bitowo zgodny (0,-0,1,zmienne bity); warstwa debug D3D12 włączona,
-  bez ERROR/CORRUPTION. Shader odczytu depth nie zmienił się od próby0.27.0.
-- Canary prefiksów API4/API5/API6 i rzeczywisty wrapper snapshot nie nadpisuje
-  pamięci poza struct_size. CameraJson sparsowano ściśle: nowe reason/steps,
-  not_attempted, wartości boolean i null dla liczby niefinitywnej są poprawne.
-- Niezależny review całej ścieżki i ponowny review po poprawkach nie znalazły
-  dalszych P1/P2. Dodatkowy audyt potwierdził brak legalnego zero-edge in-place
-  w sprawdzonym callerze; kontroli nie osłabiono dla uzyskania dodatniego wyniku.
+  native_texture_state/stateResolve/stateExecuteLists/snapshot/cancel. Engine calls and
+  modeled contexts, COMidentity from WARP. Past: pending alias without witness, correct seed
+  without first-use, recognized alias of another resource, unknown caller/wildcard,
+  tombstones, plane1-only, border64, transfer->in-place->ordered submission, no barrier, late
+  change in prefix status, Reset, history loss and balance of budget after cancel. Fixture
+  detected two gaps (count0 and lack of source qualification when setting seed.barrierSeen);
+  after repairing both scenarios reject invalid evidence, and positive cases pass.
+- The actual restoreComputeTables was launched on D3D12 WARP: another private root and heap,
+  then restore the original and dispatch without rebinding the tables. Uint32 score
+  bit-compatible (0,-0,1,variable bits); debug layer D3D12 enabled, without ERROR/CORRUPTION.
+  Shader reading depth has not changed since the sample 0.27.0.
+- Canary prefixes API4/API5/API6 and the actual wrapper snapshot does not overwrite memory
+  except struct_size. CameraJson has been strictly parsed: new reason/steps, not_attempted,
+  boolean and null values for infinite number are correct.
+- Independent review of the entire path and re-view after the amendments found no further
+  P1/P2. Additional audit confirmed the lack of legal zero-edge in-place in a proven caller;
+  the controls were not weakened for a positive result.
 
-Nie wykonano nowej próby w grze. Wymagamy pełnego rzeczywistego audytu
-input/replay/tag i osobnego certyfikatu kamery po instalacji. Nie przypisujemy
-historycznym ujęciom0.27.0 wartości flag, których nie zapisano.
+No new attempt has been made in the game. We require a full real audit of input/replay/tag and
+a separate camera certificate after installation. We do not assign historical images0.27.0
+flag values that are not saved.
+
+For release 0.28.0, Debug and Release built with MSVC19.51/CMake/Ninja and exit0.
+Existing vendor u8path warnings remained. The changed functions generated no new
+warnings. The six permitted ZIP files passed CRC verification. Both DLLs and the
+manifest are byte-identical to Release and the source. The package is 787401 B,
+with SHA256 88d3af1fa7b2ef6963f1da1685ede2d43f2ff36944d49983457199154a93d86d.
+After validation, the superseded ZIP0.27.0, CPack staging, one-off fixtures,
+programs, and working copies were removed. Captures and unrelated builds were
+retained.
 
 
-Wydanie0.28.0: Debug i Release zbudowane MSVC19.51/CMake/Ninja, exit0.
-Pozostały znane ostrzeżenia vendor u8path, bez nowych ostrzeżeń w zmienionych
-funkcjach. ZIP zawiera sześć dozwolonych plików, CRC poprawne, oba DLL i manifest
-identyczne bajtowo z Release/źródłem. Rozmiar 787401B; SHA256
-88d3af1fa7b2ef6963f1da1685ede2d43f2ff36944d49983457199154a93d86d.
-Po walidacji usunięto zastąpiony ZIP0.27.0, staging CPack oraz jednorazowe
-fixture, programy i kopie robocze. Zachowano przechwycenia i niezwiązane buildy.
+## Recognition of topology_unknown after a sample 0.28.0 — 2026-11-17
 
+No change in the code and no new package. Pictures01:09:43/53/57, frame51873/52387/52625,
+JSON34, confirmed hostcvdc.32. In all: three state proofs status2, producer_status2, 1,239,975
+compared pixels, input_diff0/replay_diff0, constants/camera/pixel mapping true. Snapshot SL
+reason17, bindingreason7, dlss_setup_step0: no copy of the DLSS input has been recorded.
+producerreason134 describes no positive connection to the tag; it is not the result of
+detection of pixel differences, because producer/tag combination has not yet had a snapshot.
 
-## Rozpoznanie topology_unknown po próbie0.28.0 — 2026-11-17
+Confirmed direct condition: depthReadBindingReason ends at !saved.topologyKnown. In this
+function is for pipeline/root/OM/heaps, before viewport/scissor/predication/queries. This is
+not an inaccessibility of depth or camera incompatibility. Our technical copy uses VS/PS and
+DrawInstanced3, so it changes topology; the lack of known old value prevents accurate return.
+Reset/ClearState will correctly nullify this knowledge and ExecuteBundle will invalidate it.
+With these JSONs it is impossible to distinguish a specific zero event in a given list; we do
+not attribute an unobserved call of Reset/bundle historical frame. The call of Evaluate is the
+upscaler point, without guaranteeing the complete IA/RS.Z You cannot enter the default
+TRIANGLELIST or restore the legendary value.
 
-Bez zmian kodu i bez nowej paczki. Ujęcia01:09:43/53/57, frame51873/52387/52625,
-JSON34, potwierdzony hostcvdc.32. We wszystkich: trzy state proofs status2,
-producer_status2,1,239,975 porównanych pikseli, input_diff0/replay_diff0,
-constants/camera/pixel mapping true. Snapshot SL reason17, bindingreason7,
-dlss_setup_step0: nie nagrano kopii wejścia DLSS. producerreason134 opisuje
-brak dodatniego połączenia z tagiem; NIE jest wynikiem wykrycia różnic pikseli,
-bo producer/tag comparison nie miał jeszcze snapshotu.
+The proposed solution: replace a common self-copy of depth (the producer's input and
+the DLSS input) with one computer pipeline. Texture2D<float>.Load + assuit saves to private
+RWTexture2D<uint>/R32_UINT. Without filtering and interpolating, full pixel domain and
+dispatch border control. Private UAV -> COPY_SOURCE -> UAV, readback/marker and retire so far.
+Original replay ModifyDepth VS/PS the DSV remains unchanged. Do not keep your own alternative
+draw-shader as a fallback; remove replaced technical VS/PS and generated old headers. Original
+source textures do not switch. We require NPSR from proof rather than the PSR itself.
+Current0xC0 inputs SL i0xE0 inputs of the producer include NRSR0x40. D3D12 primary source:
+https://learn.microsoft.com/en-us/windows/win32/api/d3d12/ne-d3d12-d3d12_resource_states
 
-Potwierdzony bezpośredni warunek: depthReadBindingReason kończy na
-!saved.topologyKnown. W tej funkcji jest za pipeline/root/OM/heaps, przed
-viewport/scissor/predication/queries. Nie jest to niedostępność depth ani
-niezgodność kamery. Nasza techniczna kopia używa VS/PS i DrawInstanced3,
-więc zmienia topologię; brak znanej starej wartości uniemożliwia dokładny powrót.
-Reset/ClearState prawidłowo zerują tę wiedzę, a ExecuteBundle ją unieważnia.
-Z tych JSON nie da się rozróżnić konkretnego zdarzenia zerującego w danej liście;
-nie przypisujemy niezaobserwowanego wywołania Reset/bundle historycznej klatce.
-Wywołanie Evaluate jest punktem upscalera, bez gwarancji kompletnego stanu IA/RS.
-Nie wolno wpisać domyślnego TRIANGLELIST ani przywrócić zgadywanej wartości.
+Compute does not modify topology/viewport/scissor/OM/graphics root. It still changes
+PSO/compute root/heaps; it must require a known condition for accurate restoration, audited
+native compute tables-only root or confirmed unset. Changing heats requires return to both
+domains descriptor tables; an unknown state cannot become the default. Predication and queries
+remain security controls. This replaces an operation requiring IA/RS with another operation,
+not to disable control.
 
-Proponowane rozwiązanie: zastąpić wspólną WŁASNĄ kopię depth (wejście producenta
-oraz wejście DLSS) jednym compute pipeline. Texture2D<float>.Load + asuint
-zapisuje do prywatnego RWTexture2D<uint>/R32_UINT. Bez filtrowania i interpolacji,
-pełna domena pikseli i kontrola granic dispatch. Prywatny UAV -> COPY_SOURCE
--> UAV, readback/marker i retire jak dotąd. Oryginalny replay ModifyDepth VS/PS
-na DSV pozostaje bez zmian. Nie utrzymywać alternatywnego własnego draw-shadera
-jako fallbacku; usunąć zastępowany techniczny VS/PS i generowane stare nagłówki.
-Oryginalnych tekstur źródłowych nie przełączamy. Wymagamy NPSR z dowodu, a nie
-samego PSR. Aktualne0xC0 wejścia SL i0xE0 wejścia producenta zawierają NPSR0x40.
-D3D12 primary source: https://learn.microsoft.com/en-us/windows/win32/api/d3d12/ne-d3d12-d3d12_resource_states
+Further conditions were checked in the code and compared to the result recorded:
+- Confirmed in runtime: frame/view/list/generation and three state proofs, extents1485x835
+  compatible producer/tag, lifecycle1, unique Evaluate, token/list/viewport, separate camera
+  certificate; no overflow. Own resources budget ~193MiB from the sparse_storage mask field,
+  limit512MiB remains.
+- The new helper must check at the same time all the other required fields of bindings (not
+  only the first error), format/flags/mip/slice/sample and the compatibility of the full
+  resource with the tag. The specific compute of root/argument and the state of query/
+  predication at the SL point of the current JSON do not write: DO NOT declare their runtime
+  confirmation based on the success of the previous producer from another list.
+- Allocations of SRV/UAV/output/readback/marker according to GetResourceAllocationInfo, row
+  pitch and offset marker, budget and all Map/marker/fence. errors These SL stages have not
+  yet been completed. No data proves their success.
+- After the copy: post-Evaluate commit with unchanged token/tag sequence/frame/view, a
+  complete comparison of the producer output to the tag snapshot, zero differences, all
+  markers and fence. They do not care about the current code. correction_verified can only be
+  created after completion of the entire chain, not after removal of the Reason7.
+- Errors of all gate/setup must be disclosed collectively before the first command, with exact
+  formatem/flags and separate status of not_attempted. Distinguish producer_tag_unavailable
+  from the actually compared producer_tag_mismatch.
 
-Compute nie modyfikuje topology/viewport/scissor/OM/graphics root. Nadal zmienia
-PSO/compute root/heaps; musi wymagać znanego stanu do dokładnego przywrócenia,
-audytowanego native compute tables-only root lub potwierdzonego unset. Zmiana
-heaps wymaga powrotu do obu domen descriptor tables; nieznany stan nie może
-stać się domyślnym. Predykacja i queries pozostają kontrolami bezpieczeństwa.
-To zastąpienie operacji wymagającej IA/RS inną operacją, nie wyłączenie kontroli.
+Scope of subsequent implementation (for approval): instance_mask.cpp (shader, resources,
+compute-only gate, snapshot and restoration), CMakeLists.txt (CS instead of own VS/PS),
+rg_host.h/capture.cpp/frame_readback.cpp (full diagnostics, versioning and correct labels of
+data missing), manifesto and documentation. Without new framework, directory, or raising
+limits/tolerance. Before the package the WARP attempt with unset IA/viewport/scissor/OM and
+full restoration of GS/CS tables, negative check of gate/lifecycle/markers and review of the
+whole. No new mod code or build in this analysis has been prepared.
 
-Dalsze warunki sprawdzono w kodzie i porównano z zapisanym wynikiem:
-- Potwierdzone w runtime: frame/view/list/generation i trzy state proofs,
-  extenty1485x835 zgodne producent/tag, lifecycle1, unikalne Evaluate,
-  token/lista/viewport, osobny certyfikat kamery; brak overflow. Budżet własnych
-  zasobów ~193MiB z pola mask sparse_storage, limit512MiB pozostaje.
-- Nowy helper musi sprawdzić równocześnie wszystkie pozostałe wymagane dziedziny
-  bindings (nie tylko pierwszy błąd), format/flags/mip/slice/sample i zgodność
-  pełnego zasobu z tagiem. Konkretnego compute root/argumentów ani stanu query/
-  predication w punkcie SL obecne JSON nie zapisują: NIE deklarować ich runtime
-  potwierdzenia na podstawie powodzenia wcześniejszego producenta z innej listy.
-- Alokacje SRV/UAV/output/readback/marker według GetResourceAllocationInfo,
-  row pitch i offset markera, budżet oraz wszystkie błędy Map/marker/fence.
-  Te etapy SL nie zostały dotąd wykonane. Brak danych nie dowodzi ich powodzenia.
-- Po kopii: post-Evaluate commit z niezmiennym token/tag sequence/frame/view,
-  pełne porównanie producer output do snapshotu tagu, zero różnic, wszystkie
-  markery oraz fence. Aktualny kod ich nie obchodzi. correction_verified może
-  powstać dopiero po wykonaniu całego łańcucha, nie po samym usunięciu reason7.
-- Błędy wszystkich gate/setup trzeba ujawnić zbiorczo przed pierwszą komendą,
-  z dokładnym formatem/flags i oddzielnym statusem not_attempted. Odróżnić
-  producer_tag_unavailable od faktycznie porównanego producer_tag_mismatch.
+## 0.29.0 / cvdc.33 — common compute reader
 
-Zakres późniejszej implementacji (do zatwierdzenia): instance_mask.cpp (shader,
-zasoby, compute-only gate, snapshot i restore), CMakeLists.txt (CS zamiast
-własnych VS/PS), rg_host.h/capture.cpp/frame_readback.cpp (pełne diagnostyki,
-wersjonowanie i poprawne etykiety braku danych), manifest i dokumentacja.
-Bez nowego frameworka, katalogu ani podnoszenia limitów/tolerancji. Przed paczką
-próba WARP z nieustawionymi IA/viewport/scissor/OM oraz pełnym przywróceniem
-GS/CS tables, sprawdzenie negatywnych gate/lifecycle/markers i review całości.
-Żadnego nowego kodu moda ani buildu w tej analizie nie przygotowano.
+The approved range described above has been implemented. instance_mask.cpp contains one CS
+Load/asuint for both inputs; CMake generates only depth_read_shader.hpp. Private RTV has been
+replaced by UAV and one stack of SRV/UAV. The status of the original resource remains
+unchanged, NPSR is required. The playback includes PSO, CS root, heats, and known GS/CS
+tables, without changing IA/RS/OM/GS root.
 
-## 0.29.0 / cvdc.33 — wspólny czytnik compute
+Preflight evaluates all relevant conditions at once: binding knowledge and root layout,
+query/predication, dimension/extent/format/flags/mip/array/sample and NPSR. API7 adds
+evaluated/failed masks and a description of the source for both inputs, JSON35 and log write
+the named shortcomings. evaluated=0 is an unexecuted stage. Allocations and Map retain
+separate setup_step masks. No tag snapshot is producer_tag_mismatch: reason175,
+comparison_performed=false and null counter in JSON.
 
-Zrealizowano zatwierdzony zakres opisany powyżej. instance_mask.cpp zawiera
-jeden CS Load/asuint dla obu wejść; CMake generuje wyłącznie depth_read_shader.hpp.
-Zastąpiono prywatny RTV przez UAV oraz jedną stertę SRV/UAV. Stan oryginalnego
-zasobu pozostaje niezmieniony, wymagany jest NPSR. Odtwarzanie obejmuje PSO,
-CS root, heaps oraz znane GS/CS tables, bez zmieniania IA/RS/OM/GS root.
+The review retained separate graphic requirements of the original replay: explicit
+TRIANGLELIST and compliance of the observed PSO with the actual drawing (powody176/177).
+Checks of origin of the states, submission, frame/view, lifecycle/Evaluate, fence, markers,
+bitexact comparisons and budgets remain unchanged. No test result outside the game indicates
+confirmation of DLSS entry in the new capture.
 
-Preflight ocenia wszystkie właściwe warunki naraz: wiedzę wiązań i root layout,
-query/predication, dimension/extent/format/flags/mip/array/sample oraz NPSR.
-API7 dopisuje maski evaluated/failed i opis źródła dla obu wejść, JSON35 i log
-wypisują nazwane braki. evaluated=0 to niewykonany etap. Alokacje i Map zachowują
-osobne setup_step. Brak snapshotu tagu nie jest już producer_tag_mismatch:
-powód175, comparison_performed=false i null licznika w JSON.
+Verification 0.29.0 (2026-11-17Debug and Release MSVC/CMake Exit0. WARP with debug D3D12 layer
+on: R32_FLOAT, R32_TYPELESS and R32G8X24_TYPELESS (plane0, SRV) R32_FLOAT_X8X24_TYPELESS),
+sizes13x11 i1485x835; no bit differences and no warnings/mistakes. Signed zero and subnormal
+floats have been checked. Used a real compiled CS and unaltered recordDepthRead function; own
+hooks have been replaced by direct COM calls. Without a set GS root/IA/viewport/scissor/OM
+readout works. Another dispatch without rebinding confirmed the playback of an earlier,
+different CS root, PSO, stacks and tables. GS tables played in a review of the code.
 
-Review zachował osobne wymagania graficzne oryginalnego replay: jawna
-TRIANGLELIST i zgodność obserwowanego PSO z rzeczywistym drawem (powody176/177).
-Kontrole pochodzenia stanów, submission, frame/view, lifecycle/Evaluate, fence,
-markery, bitexact porównania i budżety pozostają bez zmian. Żaden wynik testu
-poza grą nie oznacza potwierdzenia wejścia DLSS w nowym przechwyceniu.
+Preflight Trials Covered 15 Concurrent deficiency, condition NPSR/PSR and not allowed save
+flags, unknown history and invalid empty root from table. Actual CameraJson passes a strict
+parser: null without comparison, number after comparison, all named shortcomings. Canary's
+actual rapper API confirmed the limitation of copies of the old prefixes; the size of the old
+API6 is consistent with the beginning of the written API7.
 
-Weryfikacja 0.29.0 (2026-11-17): Debug i Release MSVC/CMake exit0. WARP z
-włączoną warstwą debug D3D12: R32_FLOAT, R32_TYPELESS oraz R32G8X24_TYPELESS
-(plane0, SRV R32_FLOAT_X8X24_TYPELESS), rozmiary13x11 i1485x835; zero różnic
-bitów i zero ostrzeżeń/błędów. Sprawdzono signed zero i subnormalne floaty.
-Użyto rzeczywistego skompilowanego CS i wyodrębnionej bez zmian funkcji
-recordDepthRead; własne hooki zastąpiono bezpośrednimi wywołaniami COM.
-Bez ustawionego GS root/IA/viewport/scissor/OM odczyt działa. Kolejny Dispatch
-bez rebindingu potwierdził odtworzenie wcześniejszego, odmiennego CS root,
-PSO, sterty i tables. Odtwarzanie GS tables sprawdzono w review kodu.
+Two gaps have been corrected in the review: topology and compatibility of the original play
+PSO, and independent binding conditions of the producer are assessed before its early
+outputs. The unknown descriptor leaves its bits as invaluable. A re-view showed no further
+blocking problems. No test in the game was performed.
 
-Próby preflight objęły 15 jednoczesnych braków, stan NPSR/PSR oraz
-niedozwolone flagi zapisu, nieznaną historię i nieprawidłowy pusty root z table.
-Actual CameraJson przechodzi strict parser: null bez porównania, liczba po
-porównaniu, wszystkie nazwane braki. Canary rzeczywistego wrappera API
-potwierdził ograniczenie kopii dawnych prefiksów; rozmiar starego API6 jest
-zgodny z początkiem dopisanego API7.
+ZIP0.29.0: 787862B, SHA256 9cb4bace2428a6d60b7c6b6c3d491a334fe075713deed815673757893dfafc63.
+CRC, list of six files, and full compatibility of the Bytes with Release and
+cvdc.33/cameraAPI7 manifest checked. Temporary attempts were removed after verification.
 
-W review poprawiono dwie luki: zachowano topologię i zgodność PSO oryginalnego
-replay, a niezależne warunki wiązań producenta są oceniane przed jego wczesnymi
-wyjściami. Nieznany deskryptor pozostawia jego bity jako nieocenione. Ponowny
-review nie wykazał dalszych blokujących problemów. Nie wykonano testu w grze.
+## 2026-11-17 failures — native BufferRef pool, recognition without correction
 
-ZIP0.29.0: 787862B, SHA256
-9cb4bace2428a6d60b7c6b6c3d491a334fe075713deed815673757893dfafc63.
-CRC, lista sześciu plików oraz pełna zgodność bajtów z Release i manifestem
-cvdc.33/cameraAPI7 sprawdzone. Tymczasowe próby usunięto po weryfikacji.
+Three REDEngine reports: 02:14:25 (cvdc.32), 02:17:48 and02:21:03 (cvdc.33). The same read AV
+C0000005, EXE+2FA84E6; the last occurred about65s after completed F8. The second run did not
+have F8. The two DLL installed are byte compatible with Release0.29.0 — the mixed package was
+excluded.
 
-## Awarie 2026-11-17 — natywna pula BufferRef, rozpoznanie bez poprawki
+The uplifted contexts developed according to the actual PE .pdata/.xdata, without guessing
+RBP/RSP. Chain2E92B2C ->3445AC ->344C50 creates a buffer then used in the description of the
+geometry RT:2FA819C ->2FA8434. The result of CreateBuffer goes through a shared record to
+descriptor+CC. In all three it is0; the requests are positive:0x91A00,0x2000,0x2300
+bytes.2FA84D6 reads the ID, subtracts 1, multiples byB0 and w2FA84E6 indexes the device+5C0B00
+outside the container.
 
-Trzy raporty REDEngine: 02:14:25 (cvdc.32), 02:17:48 oraz02:21:03
-(cvdc.33). Ten sam read AV C0000005, EXE+2FA84E6; ostatni wystąpił
-około65s po ukończonym F8. Drugi przebieg nie miał F8. Zainstalowane oba DLL
-są bajtowo zgodne z Release0.29.0 — wykluczono mieszaną paczkę.
+The latest dump contains the header of the native device+5C0AE0 container:
+freeCount(+08)=0.344C50 checks this number and at <=0 returns a zero ID. The supported
+capacity is 32768 entries; this is a separate pool from the limit of 4096 reported mesh proxy
+and from its own mod memory budgets. Hence a specific mechanism of zero grip: no free IDs,
+no zero request size. We do not identify it with the proven lack of VRAM.
 
-Zdumpowane konteksty rozwinięto według rzeczywistych PE .pdata/.xdata, bez
-zgadywania RBP/RSP. Łańcuch2E92B2C ->3445AC ->344C50 tworzy bufor używany
-potem w opisie geometrii RT:2FA819C ->2FA8434. Wynik CreateBuffer trafia
-przez współdzielony rekord do descriptor+CC. We wszystkich trzech wynosi0;
-żądania są dodatnie:0x91A00,0x2000,0x2300 bajtów.2FA84D6 odczytuje ID,
-odejmuje1, mnoży przezB0 i w2FA84E6 indeksuje device+5C0B00 poza kontenerem.
+Native release34BF28 and2FA5EE0 returns slot/zwimuch more freeCount before private release
+payloadu/COM. COM AddRef does not in itself prove native detention BufferRefReview: our GPU
+buffers are created by COM, without the use of this pool; mesh_proxy::d_dtor unconditionally
+calls the original, overcrowded4096 reporting slots do not ignore the destroyer. WeakHandle;
+alias observers/UpdateBuffer do not acquire native BufferRef Aa1f8 is just a wrapper Execute,
+not evidence of guilt.
 
-Najnowszy dump zawiera nagłówek natywnego kontenera device+5C0AE0:
-freeCount(+08)=0.344C50 sprawdza tę liczbę i przy <=0 zwraca zerowy ID.
-Pojemność potwierdzona kodem wynosi32768 wpisów; to odrębna pula od limitu
-4096 raportowanych mesh proxies i od własnych budżetów pamięci moda.
-Stąd konkretny mechanizm zerowego uchwytu: brak wolnych identyfikatorów,
-nie zerowy rozmiar żądania. Nie utożsamiamy go z udowodnionym brakiem VRAM.
+Limitation of proof: minidump only provides 5 headers with 32768 slots, no allocation history,
+exemptions or all ownership structures. FreeCount=0 itself does not indicate who has
+maintained the entries, nor does it exclude an indirect error of hooka/ABI or any other
+mod. No reason for exhaustion has been considered as established. No limit has been
+changed, no allocation or control has been omitted, and no corrections have been built. You
+agreed to compare the same save and route by=5min without both DLL package, with the other mods
+and RT/DLSS unchanged. The expected result; no failure in a single attempt does not prove the
+fault of a particular hook alone.
 
-Zwalnianie natywne34BF28 oraz2FA5EE0 oddaje slot/zwiększa freeCount przed
-zwolnieniem prywatnego payloadu/COM. COM AddRef sam w sobie nie dowodzi
-zatrzymania natywnego BufferRef. Review: nasze GPU buffers powstają przez COM,
-bez użycia tej puli; mesh_proxy::d_dtor bezwarunkowo wywołuje oryginał,
-przepełnienie4096 slotów raportowania nie pomija destruktora. Rejestr encji
-używa WeakHandle; obserwatory aliasów/UpdateBuffer nie nabywają natywnego
-BufferRef i przekazują oryginał. aa1f8 to zwykły wrapper Execute, nie dowód winy.
+F8 z02:19:50/53/56: complete=true, strict JSON also for rigs. Camera after DLSS verified, all
+preflight failed=0; three state proofs confirmed, producer replay/camera/constants/pixel
+mapping/Evaluate confirmed. Compared full1239975px for each; input/replay/tag differences0,
+invalid_pixels=0, correction_verified=true. Also checked files: full bytes native depths and
+separate dlss_input_depth are equal, all finished floats, masks have only labels assigned to
+the NPC. RGB after DLSS2560x1440. In these attempts weapon_input_pixels=0So they don't finish
+validating scenes with guns.
 
-Ograniczenie dowodu: minidump udostępnia tylko5 nagłówków z32768 slotów,
-nie historię alokacji, zwolnień ani wszystkie struktury właścicieli. Sam
-freeCount=0 nie wskazuje, kto przetrzymał wpisy, ani nie wyklucza pośredniego
-błędu hooka/ABI lub innego moda. Nie uznano przyczyny wyczerpania za ustaloną.
-Nie zmieniono limitu, nie pominięto alokacji ani kontroli i nie zbudowano poprawki.
-Użytkownik zgodził się na porównanie tego samego zapisu/trasy przez>=5min
-bez obu DLL paczki, z pozostałymi modami i RT/DLSS bez zmian. Wynik oczekiwany;
-brak awarii w pojedynczej próbie nie dowodzi samodzielnie winy konkretnego hooka.
+Visible etykiety28/26/30; exported samples of skinning201/249/191, all with confirmed
+GPU/world, without conflicting named bones. The second capture has
+sample_collection_incomplete=true — an incomplete observation range remains explicit, without
+rejecting correct images. This does not mean damage to JSON or invalidate already confirmed
+samples.
 
-F8 z02:19:50/53/56: complete=true, strict JSON także dla rigów. Kamera po DLSS
-verified, wszystkie preflight failed=0; trzy state proofs potwierdzone,
-producer replay/camera/constants/pixel mapping/Evaluate potwierdzone.
-Porównano pełne1239975px dla każdego; input/replay/tag różnice0,
-invalid_pixels=0, correction_verified=true. Sprawdzono też pliki: pełne bajty
-native depth i osobnego dlss_input_depth są równe, wszystkie floaty finite,
-maski mają wyłącznie etykiety przypisanych NPC. RGB po DLSS2560x1440.
-W tych próbach weapon_input_pixels=0, więc nie kończą walidacji scen z bronią.
+Further review of the same F8: each exported sample was verified, not only the collective flag
+— npc_id i mask_label agree with the NPC, rig_id has an existing file in rigs/, GPU status=1,
+different_words=0, QS/palette compatible, final component compatible. Numbers of definitions
+of rigs41/38/38 (shared in capture, not number of people). Conflicts called bones0 in all
+three. Review RGB, masks, and pose_check After DLSS shows visual overlay of the character in motion;
+it does not prove the exact temporal segmentation of DLSS. The second capture has
+sample_collection_incomplete Despite valid249 exported samples. The current JSON does not
+retain the identifier and result of any failed attempt skinning_snapshot, so no warning was
+attributed to a specific NPC or material on the basis of the difference in the list itself.
+The semantics of this control have not been changed.
 
-Widoczne etykiety28/26/30; eksportowane próbki skinningu201/249/191,
-wszystkie z potwierdzonym GPU/world, bez konfliktów nazwanych kości.
-Drugi capture ma sample_collection_incomplete=true — zakres obserwacji
-niekompletny pozostaje jawny, bez odrzucania poprawnych obrazów. Nie oznacza
-to uszkodzenia JSON ani nie unieważnia już potwierdzonych eksportowanych próbek.
-Maski nadal częściowe według kontraktu; nie zadeklarowano pełnego ground truth.
+## Cause of sample_collection_incomplete in F8 02:19:53 — further correlation
 
-Dalszy przegląd tych samych F8: zweryfikowano każdą eksportowaną próbkę,
-nie tylko flagę zbiorczą — npc_id i mask_label zgadzają się z NPC, rig_id ma
-istniejący plik w rigs/, status GPU=1, different_words=0, QS/palette zgodne,
-końcowy komponent zgodny. Liczby definicji rigów41/38/38 (współdzielone w
-capture, nie liczba osób). Konfliktów nazwanych kości0 we wszystkich trzech.
-Przegląd RGB/maski/pose_check po DLSS wykazuje wizualne pokrywanie postaci w
-ruchu; nie dowodzi dokładnej temporalnej segmentacji DLSS. Drugi capture ma
-sample_collection_incomplete mimo poprawnych249 eksportowanych próbek.
-Aktualny JSON nie zachowuje identyfikatora i wyniku każdej nieudanej próby
-skinning_snapshot, więc nie przypisano ostrzeżenia konkretnemu NPC ani materiałowi
-na podstawie samej różnicy list. Nie zmieniono semantyki tej kontroli.
+Comparing the full ranges of main GBuffer with the collected observed and stored samples
+allowed to indicate a specific absence, despite the lack of a register of rejections: 219
+unique (npc_id,owner_generation) in the first F8 =219 observed, 254 in the second at 253
+observed,192 in the third =192 observed. After subtracting the NPC from the final
+mask:201/249/191 The second one is missing exactly one generation of visible proxy: NPC1539,
+mask_label71, owner_generation2121, proxy_handle14183, mesh_hash91803852af7f636bDraw85107 (360
+indexes) i86414 (12), frame23092, view0, GBuffer.
 
-## Przyczyna sample_collection_incomplete w F8 02:19:53 — dalsza korelacja
+Both of the drawings have entries missing the mask:85107 blend/depth bias838,
+VS4b6312c5df247309cfaaa1b1007f5605;86414 Unaudited PS, VS63b953ceda8a5e56c1ab75dbbcac0962.
+Original containers from local were read shader_final.cache2.5 and deassembled DXC. Both VS
+bind exclusively CBV, benefit from POSITION/INSTANCE_TRANSFORM; None SRV/t10 i
+INSTANCE_SKINNING_DATAMetadata Cache techniques qualify them as MeshStatic: first mesh_decal*
+(among others. renderstage_gbuffer_regular), second metal_base /
+metal_base_cyberware_customization w renderstage_gbuffer_velbuff_regular. It is not omitted
+from the hash of a simple palette reading in VS. The name of a particular component from the
+hash grid itself has not been established; we do not guess that it is a specific clothing,
+sticker or hair. The CPU inventory has several components without runtime source.
 
-Porównanie pełnych zakresów main GBuffer ze zbiorem obserwowanym i zapisanymi
-próbkami pozwoliło wskazać konkretny brak, mimo braku rejestru odrzuceń:
-219 unikalnych (npc_id,owner_generation) w pierwszym F8 =219 zaobserwowanych,
-254 w drugim przy253 zaobserwowanych,192 w trzecim =192 zaobserwowanych.
-Po odjęciu NPC spoza końcowej maski:201/249/191 zapisanych próbek. W drugim
-brakuje dokładnie jednej generacji widocznego proxy: NPC1539, mask_label71,
-owner_generation2121, proxy_handle14183, mesh_hash91803852af7f636b.
-Draw85107 (360 indeksów) i86414 (12), frame23092, view0, GBuffer.
+Collector path: OnOwnedDraw asks skinning_snapshot for each range of observed NPC, without
+classifying the suitability of the observer. SkinAtAppend can return an empty record; snapshot
+returns RG_E_UNAVAILABLE. Each such result sets skinningIncomplete=true, without
+distinguishing the expected absence for a non-reading palette from the actual lack of the
+required sample. The lack of a record of this generation and the above selection of the drawas
+explains the warning. Other body/head samples of NPC1539 have their own, confirmed links;
+flags should not be interpreted as missing a whole skeleton. No additional short rejections
+are excluded, which the current diagnosis does not hold.
 
-Oba drawy mają wpisy pominięcia maski:85107 blend/depth bias838,
-VS4b6312c5df247309cfaaa1b1007f5605;86414 nieaudytowany PS,
-VS63b953ceda8a5e56c1ab75dbbcac0962. Odczytano oryginalne kontenery z
-lokalnego shader_final.cache2.5 i zdeasemblowano DXC. Oba VS wiążą wyłącznie
-CBV, korzystają z POSITION/INSTANCE_TRANSFORM; brak SRV/t10 i
-INSTANCE_SKINNING_DATA. Metadata technik cache kwalifikuje je jako MeshStatic:
-pierwszy mesh_decal* (m.in. renderstage_gbuffer_regular), drugi metal_base /
-metal_base_cyberware_customization w renderstage_gbuffer_velbuff_regular.
-Nie jest to pominięty hash zwykłego odczytu palety w VS. Nie ustalono nazwy
-konkretnego komponentu z samego hash siatki; nie zgadujemy, że to określone
-ubranie, naklejka lub włosy. CPU inventory ma kilka komponentów bez runtime source.
+Request verified independent review: the classification concerns the lack of reading of the
+palette by these draws, no lack of rig or exclusion of previous deformation of the compute.
+Proposed amendment (NO Implemented): explicit not_applicable_to_palette_observer only for
+precisely audited roads, with hash/proweniencjA and cause. The expected lack should not be a
+collection failure. We do not confirm the pose for it, we do not extend the whistlelist mask
+and we do not remove errors of registration, overflow, unknown shaders or deficiencies on the
+right roads. Please keep the detailed reason for the unsuccessful snapshot and the original
+status before the final GPU resolve. The mod code and build unchanged, temporary bytecode and
+deletions removed.
 
-Ścieżka kolektora: OnOwnedDraw odpytuje skinning_snapshot dla każdego zakresu
-obserwowanego NPC, bez klasyfikacji stosowalności obserwatora. SkinAtAppend może
-zwrócić pusty record; snapshot zwraca wtedy RG_E_UNAVAILABLE. Każdy taki wynik
-ustawia skinningIncomplete=true, bez odróżnienia oczekiwanego braku dla drawu
-nieodczytującego palety od rzeczywistego braku wymaganej próbki. Brak rekordu
-tej generacji i powyższa kwalifikacja drawów wyjaśniają ostrzeżenie. Pozostałe
-próbki ciała/głowy NPC1539 mają własne, potwierdzone powiązania; flagi nie należy
-interpretować jako braku całego szkieletu. Nie wykluczono dodatkowych krótkich
-odrzuceń, których aktualna diagnostyka nie przechowuje.
+## Implementation check for missing-palette qualification — 2026-11-17
 
-Wniosek zweryfikowany niezależnym review: klasyfikacja dotyczy braku odczytu
-palety przez te drawy, nie braku rigu ani wykluczenia wcześniejszej deformacji
-compute. Proponowana poprawka (NIE wdrożona): jawne not_applicable_to_palette_observer
-wyłącznie dla precyzyjnie audytowanych dróg, z hash/proweniencją i przyczyną.
-Oczekiwany brak nie powinien być collection failure. Nie potwierdzamy dla niego
-pozy, nie poszerzamy whitelist maski i nie usuwamy błędów rejestracji, overflow,
-nieznanych shaderów lub braków na właściwych drogach. Należy zachować szczegółowy
-powód nieudanego snapshotu i oryginalny status przed końcowym GPU resolve.
-Kod/build moda niezmienione, tymczasowy bytecode i deasemblacje usunięto.
+Harness compiled real types with render_collector.hpp and unchanged functions of
+ResetSkinningFrame, CopySkinningSample and OnOwnedDraw on request. Saved F8 ranges were used
+to recreate 254 unique observed proxy generation. Host was replaced by a controlled atrap:253
+correct samples and no record for
+2121. The unchanged collector reproduces incomplete=true. In the function copy,
+Only in the harness, support for the apparent missing result was added. This branch retains
+a253 sample and does not set the flag; the two-time raft of the missing generation also does
+not change the result. The exit0 trial completed.
 
-## Wykonawcze sprawdzenie kwalifikacji braku palety — 2026-11-17
+Negative checks were carried out: unknown draw, actual lack of required sample, RG_E_ARG,
+RG_E_FULL, watch registration error, status5 sample, world conflict, CPU64MiB exhaustion and
+range outside of watch. The previous errors remain. If the record exists also with non-reading
+palettes, it is copied and controlled — it is not allowed to implement unconditional omissions
+of the entire draw.
 
-Na żądanie użytkownika wykonano jednorazową próbę MSVC poza modem. Harness
-kompilował rzeczywiste typy z render_collector.hpp oraz niezmienione funkcje
-ResetSkinningFrame, CopySkinningSample i OnOwnedDraw. Zapisane zakresy F8
-posłużyły do odtworzenia254 unikalnych obserwowanych generacji proxy.
-Host był zastąpiony kontrolowaną atrapą:253 poprawne próbki i brak rekordu dla
-2121. Niezmieniony kolektor reprodukuje incomplete=true. W kopii funkcji,
-wyłącznie w harnessie, dodano obsługę jawnego wyniku oczekiwanego braku.
-Ta gałąź zachowuje253 próbki i nie ustawia flagi; dwukrotny draw brakującej
-generacji również nie zmienia wyniku. Próba zakończona exit0.
+The independent reviewer reviewed Harness and launched his exe (both PASS). Test restrictions
+are explicit: sample data and draw IDs were synthetic, a set of generations was created, not
+full run of all the drawings. The application was made by an atrapa; this test does NOT
+confirm the future classification of the real PSO or its integracji/runtime. confirms the
+effect and safety of a particular collector branch for the listed results. The test files have
+been removed; the mod code unchanged.
 
-Sprawdzono negatywnie: nieznany draw, rzeczywisty brak wymaganej próbki,
-RG_E_ARG, RG_E_FULL, błąd rejestracji watch, status5 próbki, konflikt world,
-wyczerpanie CPU64MiB i zakres spoza watch. Dotychczasowe błędy pozostają.
-Jeżeli rekord istnieje także przy draw nieodczytującym palety, zostaje skopiowany
-i kontrolowany — nie wolno implementować bezwarunkowego pomijania całego drawu.
+A further review showed the conditions for implementation:
+- The classification is valid; it cannot be inherited from an application, batcha or any other
+  shader of the same grid. The VS change between the drawas is legal.
+- The qualification must be independent of the result of the whitelist mask. The current
+  check(d,p) ends with the unaudited PS before the control of GS/HS/DS and layout.
+  Self-reason=UNKNOWN_SHADER or palletLayoutReason does not confirm the road without the
+  palette. A separate certificate from the original CreateGraphicsPSO is required: audited VS,
+  compatible with IA/layout and no additional geometers of stages/stream output; reading the
+  current PSO from the confirmed draft context. Do not change the whitelist mask.
+- Customer validation, active callback, index, generacji/zakresu and overflow has priority
+  over expected lack. Existing samples and error statuses remain controlled. No classification
+  is uncertainty, not not_applicable.
+- Keep the skinning_snapshot Legacy and its behavior for older customers. The application
+  certificate can be a new, sized request added to the end of the API host, rather than
+  changing the sizeof required by the snapshot legacy. Compliance with the hosta/wersji
+  identification remains required.
+- The record of causes and certificates is accounted for in the CPU64MiB; overflow rejects the
+  capture, does not cut the log. Not_applicable does not set the GPU/szkieletu confirmation
+  nor does it exclude prior compute deformation.
 
-Niezależny reviewer przejrzał harness i uruchomił jego exe (oba PASS). Ograniczenia
-próby są jawne: dane próbek i draw IDs były syntetyczne, odtworzono zestaw
-generacji, nie pełny przebieg wszystkich drawów. Stosowalność była zadana przez
-atrapę; ten test NIE potwierdza przyszłego klasyfikatora rzeczywistego PSO ani
-jego integracji/runtime. Potwierdza skutek i bezpieczeństwo konkretnej gałęzi
-kolektora dla wymienionych wyników. Pliki testu usunięto; kod moda niezmieniony.
+The specified direction eliminates the shown qualification error while maintaining errors in
+the restored cases. Other sources of the old flag that did not have an event record were not
+arbitraryly considered non-existent.
 
-Dalszy przegląd wykazał warunki konieczne implementacji:
-- Klasyfikacja dotyczy RZECZYWISTEGO drawu; nie może być dziedziczona z appendu,
-  batcha ani innego shadera tej samej siatki. Zmiana VS między drawami jest legalna.
-- Kwalifikacja musi być niezależna od wyniku whitelist maski. Obecne check(d,p)
-  kończy się przy nieaudytowanym PS PRZED kontrolą GS/HS/DS i layoutu. Samo
-  reason=UNKNOWN_SHADER lub paletteLayoutReason nie potwierdza drogi bez palety.
-  Wymagane osobne świadectwo z oryginalnego CreateGraphicsPSO: audytowany VS,
-  zgodny IA/layout i brak dodatkowych geometry stages/stream output; odczyt
-  aktualnego PSO z potwierdzonego kontekstu drawu. Nie zmieniać whitelist maski.
-- Walidacja klienta, aktywnego callbacku, indeksu, generacji/zakresu i overflow
-  ma pierwszeństwo przed oczekiwanym brakiem. Istniejące próbki i statusy błędów
-  pozostają kontrolowane. Brak klasyfikacji jest niepewnością, nie not_applicable.
-- Zachować legacy skinning_snapshot i jego zachowanie dla starszych klientów.
-  Świadectwo stosowalności może być nowym, rozmiarowanym zapytaniem dopisanym
-  do końca host API, a nie zmianą sizeof wymaganego przez legacy snapshot.
-  Zgodność identyfikacji hosta/wersji pozostaje wymagana.
-- Zapis przyczyn i świadectw jest rozliczany w CPU64MiB; overflow odrzuca capture,
-  nie ucina dziennika. Not_applicable nie ustawia potwierdzenia GPU/szkieletu
-  ani nie wyklucza wcześniejszego compute deformation.
+## 0.30.0 / cvdc.34 — implementation of palette drawing qualification
 
-Nie deklaruje się pewności działania jeszcze niezaimplementowanego runtime.
-Ustalony kierunek eliminuje wykazany błąd kwalifikacji przy zachowaniu błędów
-w odtworzonych przypadkach. Pozostałe źródła starej flagi, które nie miały zapisu
-zdarzeń, nie zostały arbitralnie uznane za nieistniejące.
+A separate, written request from skinning_draw_status (skinning API10) was implemented,
+without any changes to the legacies of snapshot and rg_skinning_sample. JSON36. on_pso
+qualifies two previously audited VS independently of the masks of check/PS. Required original
+VS, no GS/HS/DS/SO, consistent POSITION and three INSTANCE_TRANSFORM without the skinning
+semantics. The classification of the current draft checks the actual PSO/list generation, IA
+stream48/64, frame/view, zero draw flags and the exact node of the approved graph.
 
-## 0.30.0 / cvdc.34 — implementacja kwalifikacji drawów palety
+The new result does not replace or create a sample. Only the lack of the RG_E_UNAVAILABLE
+record legacy can get not_applicable_to_palette_observer. The existing records remain
+controlled. The body/head uses existing certificates, without Fallback and without changing
+tolerance. Whitelist and maskshaders unchanged.
 
-Wdrożono osobne, dopisane zapytanie skinning_draw_status (skinning API10),
-bez zmian legacy snapshot i rg_skinning_sample. JSON36. on_pso kwalifikuje dwa
-wcześniej audytowane VS niezależnie od mask check/PS. Wymagane oryginalne VS,
-brak GS/HS/DS/SO, zgodny POSITION i trzy INSTANCE_TRANSFORM bez semantyk
-skinningu. Klasyfikacja aktualnego drawu sprawdza rzeczywisty PSO/list generation,
-IA stream48/64, frame/view, zerowe draw flags i dokładny node zatwierdzonego grafu.
-Epoch callbacku jest zamrożony przed klasyfikacją i sprawdzany przez zapytanie.
-Nie dziedziczymy świadectwa z appendu lub poprzedniego drawu.
+collection_events saves the expected missing, incorrect snapshot, original sample status,
+application-world conflict, and resolve error; stores draw/NPC/generation, mesh/VS and cause
+and stage. The missing IDs and statuses are null. Full events go to JSON; log has the numerator and
+the first 8 positions. Vector capacity accounted for in CPU64MiB. The sample is settled before
+booking its event, and overflow stops further copying and rejects the capture. No GPU
+qualification from not_applicable itself.
 
-Nowy wynik nie zastępuje ani nie tworzy próbki. Wyłącznie brak legacy rekordu
-RG_E_UNAVAILABLE może dostać not_applicable_to_palette_observer. Istniejące
-rekordy pozostają kontrolowane. Ciało/głowa używają dotychczasowych certyfikatów,
-bez fallbacku i bez zmiany tolerancji. Whitelist i shadery masek bez zmian.
+The review of the entire path found two gaps: summing up the sample and booking event may have
+exceeded the budget and lacked the control of a specific node/low-level flags. Both have been
+corrected, along with the freezing of the era before the classification. A re-independent
+review found no further blocking problems. A separate crash BufferRef remains the subject of
+analysis; it is not repaired or bypassed in this package.
 
-collection_events zapisuje oczekiwany brak, błędny snapshot, pierwotny status
-próbki, konflikt append-world i błąd resolve; przechowuje draw/NPC/generację,
-mesh/VS oraz przyczynę i etap. Braki ID/statusów są null. Pełne zdarzenia trafiają
-do JSON; log ma licznik i pierwsze8 pozycji. Pojemność wektora rozliczana w CPU64MiB.
-Próbka jest rozliczana przed rezerwacją jej eventu, a overflow zatrzymuje dalsze
-kopiowanie i odrzuca capture. Żadnej kwalifikacji GPU z samego not_applicable.
+Verification0.30.0: Debug and Release MSVC/CMake exit0. One-time harness compiled the actual
+classifyPalettePso, classify_skinning_draw, new request, legacy snapshot, OnOwnedDraw,
+budgeting events and their exporter. Attributes replaced the environment PSO/listy and
+records, and254 generations came from F8. Chain retained253 samples and explicit Expected
+event without incomplete. Both audited VS passed; other hashe, GS/SO, mistaken
+layout/semantyka Skinning was rejected. Negatively checked unapproved node, flags SYSTEM,
+unknown PSO/IA, change of age, overflow, foreign client, no callback, wrong indeks/rozmiar,
+registration error, existing record and separately summarized sample+event cost. The latter
+case reproduced the limit detected in the review; the budget was not exceeded without
+rejection. The PSO change with the same proxy did not inherit the previous qualification.
+Static_assert confirmed the preserved size of the old prefix rg_hostThe reviewer launched the
+final haness independently (exit0) and found no blocks. No test in the game was performed; the
+recording environment in the haness was controlled.
 
-Review całej ścieżki znalazł dwie luki: zsumowanie próbki i rezerwacji eventu
-mogło przekroczyć budżet oraz brakowało kontroli konkretnego node/low-level flags.
-Obie poprawiono, wraz z zamrożeniem epoch przed klasyfikacją. Ponowny niezależny
-review nie znalazł dalszych blokujących problemów. Odrębny crash BufferRef
-pozostaje przedmiotem analizy; nie jest naprawiany ani omijany w tej paczce.
+ZIP0.30.0:792324B, SHA256 053a20c1b7d0907b34bba856a11512550c3032a189b3f168d58a42eb6be1178d.
+CRC, six required files, accurate compliance with Release and source manifest
+cvdc.34/skinningAPI10/cameraAPI7 checked. One-time hardness, working backups, staging CPack
+and earlier ZIP removed after verification. Game data was preserved.
 
-Weryfikacja0.30.0: Debug i Release MSVC/CMake exit0. Jednorazowy harness
-kompilował rzeczywiste classifyPalettePso, classify_skinning_draw, nowe zapytanie,
-legacy snapshot, OnOwnedDraw, budżetowanie eventów i ich eksporter. Atrapy
-zastępowały środowisko PSO/listy oraz rekordy, a254 generacje pochodziły z F8.
-Łańcuch zachował253 próbki i jawny expected event bez incomplete. Oba audytowane
-VS przechodziły; inne hashe, GS/SO, błędny layout/semantyka skinningu były odrzucane.
-Negatywnie sprawdzono niezatwierdzony node, SYSTEM flags, nieznane PSO/IA,
-zmianę epoch, overflow, obcego klienta, brak callbacku, błędny indeks/rozmiar,
-błąd rejestracji, istniejący rekord oraz osobno zsumowany koszt próbki+eventu.
-Ten ostatni przypadek reprodukował granicę wykrytą w review; budżet nie został
-przekroczony bez odrzucenia. Zmiana PSO przy tym samym proxy nie dziedziczyła
-wcześniejszej kwalifikacji. Static_assert potwierdził zachowany rozmiar starego
-prefiksu rg_host; rzeczywisty exporter przechodzi strict JSON i null dla braków.
-Reviewer uruchomił końcowy harness niezależnie (exit0) i nie znalazł blockerów.
-Nie wykonano testu w grze; środowisko nagrania w harnessie było kontrolowane.
+## Test0.30.0 in the game — 2026-11-17 16:23
 
-ZIP0.30.0:792324B, SHA256
-053a20c1b7d0907b34bba856a11512550c3032a189b3f168d58a42eb6be1178d.
-CRC, sześć wymaganych plików, dokładna zgodność z Release i źródłowym manifestem
-cvdc.34/skinningAPI10/cameraAPI7 sprawdzone. Jednorazowy harness, backupy robocze,
-staging CPack i wcześniejszy ZIP usunięto po weryfikacji. Dane gry zachowano.
+Six new F8:16:23:26/30/35/42/47/49, complete=true, JSON36, both DLL cvdc.34/skinningAPI10.
+Strict JSON also for rigs; all exported samples have the correct npc_id/mask_label/rig_id and
+the exact GPU palettes and compatible world. Sample numbers45/36/31/67/68/47 (total294),
+visible etykiety21/17/14/24/24/14. No bone conflicts, sample_collection_incomplete=false in
+all. collection_events empty: no audited expected deficiencies or new rejections occurred;
+this does not yet confirm a specific variant of the old NPC1539. Masks: zero
+depth_disagreement and ambiguous_native_pixels. Cover still partial.
 
-## Próba0.30.0 w grze — 2026-11-17 16:23
+The first two shots without a gun: full1239975 comparisons, input/replay/tag differences0,
+correction_verified=true. Picture16:23:35 with a knife:137885 with a pixel gun correction;
+16:23:42 with a pistol:52104. Both have an exact producer replay and a full string
+geometry-input/output/tag/Evaluate, correction_verified=true. The difference between the
+native and tagged depth refers only to native==0.9, but the certificate results from a full
+replay, not from the exclusion of this range from comparisons.
 
-Sześć nowych F8:16:23:26/30/35/42/47/49, complete=true, JSON36, oba DLL
-cvdc.34/skinningAPI10. Strict JSON także dla rigs; wszystkie eksportowane próbki
-mają poprawne npc_id/mask_label/rig_id oraz dokładne palety GPU i zgodny world.
-Liczby próbek45/36/31/67/68/47 (razem294), widoczne etykiety21/17/14/24/24/14.
-Brak konfliktów kości, sample_collection_incomplete=false we wszystkich.
-collection_events puste: nie wystąpiły audytowane oczekiwane braki ani nowe
-odrzucenia; NIE potwierdza to jeszcze konkretnego wariantu starego NPC1539.
-Maski: zero depth_disagreement i ambiguous_native_pixels. Pokrycie nadal częściowe.
+Two final shots with an optical rifle: frame32846/32879,
+producer_reason132=GEOMETRY_INPUT_MISMATCH.2521/2494 the input pixels of the producer
+differ from the recorded depth geometers; replay_differences=0 and tag_differences=0State
+proofs, binding preflight, camera/constants/pixel mapping, markers and sexe correct;
+invalid_pixels=0. correction_verified=false and camera status explicitly
+depth_correspondence_unverifiedThe data was not falsely confirmed. Weapon input
+pixels213862/223341. It has not yet been established which recording or reading moment causes
+the difference of entry; we do not attribute the fault of the optics based on the appearance
+of the weapon. native/tag is not the input snapshot of the producer, so it does not
+indicate the position tych2521/2494 differences. The graph observation also shows later
+usages/records of depth geometers; we do not identify the declaration with proof of the actual
+modifying material of this frame. Tolerance or code has not been changed.
 
-Pierwsze dwa ujęcia bez broni: pełne1239975 porównań, input/replay/tag różnice0,
-correction_verified=true. Ujęcie16:23:35 z nożem:137885 pikseli korekty broni;
-16:23:42 z pistoletem:52104. Oba mają dokładny producer replay i pełny łańcuch
-geometry-input/output/tag/Evaluate, correction_verified=true. Różnica między
-zapisanym native a tagged depth dotyczy wyłącznie native>=0.9, ale świadectwo
-wynika z pełnego replay, nie z wyłączenia tego przedziału z porównań.
+Session Log16:19:01 ends with an o16:24:10 disconnect and has no crash entry. The user has not
+yet made a comparative pass without our package; the reason for the exhaustion of the native
+BufferRef pool has not been resolved.
 
-Dwa ostatnie ujęcia z karabinem z optyką: frame32846/32879,
-producer_reason132=GEOMETRY_INPUT_MISMATCH.2521/2494 piksele wejścia producenta
-różnią się od zapisanego geometry depth; replay_differences=0 oraz
-tag_differences=0. State proofs, binding preflight, camera/constants/pixel mapping,
-markery i fence poprawne; invalid_pixels=0. correction_verified=false i status
-kamery jawnie depth_correspondence_unverified. Dane nie zostały fałszywie
-potwierdzone. Weapon input pixels213862/223341. Nie ustalono jeszcze, który zapis
-lub moment odczytu wywołuje różnicę wejścia; nie przypisujemy winy optyce na
-podstawie wyglądu broni. Zapisany native/tag nie jest snapshotem wejścia producenta,
-więc nie wskazuje pozycji tych2521/2494 różnic. Obserwacja grafu wykazuje również
-późniejsze użycia/zapisy geometry depth; nie utożsamiamy deklaracji z dowodem
-rzeczywistego modyfikującego drawu tej klatki. Nie zmieniono tolerancji ani kodu.
+## Diagnosis of ModifyDepth input — no build, 2026-11-17
 
-Log sesji16:19:01 kończy się odłączeniem DLL o16:24:10 i nie ma wpisu crash.
-Użytkownik nie wykonał jeszcze przejazdu porównawczego bez naszej paczki;
-nie rozstrzygnięto przyczyny wyczerpania natywnej puli BufferRef.
+The source and data for frames 32846/32879 (16:23:47/49) confirm this path.
 
-## Rozpoznanie różnicy wejścia ModifyDepth — bez buildu, 2026-11-17
+1. PostGBufferOverrides / ModifyDepth (e37/m5 in the same graph signature) runs
+   the original fullscreen draw. After the draw, observe_depth_draw saves texture
+   t0 through shared compute Load/asuint to a private R32_UINT texture and the
+   inputCopy readback. It separately retains the output and replay, GPU CBV, and
+   markers.
+2. Later, before SetStreamlineConstants in TXAA_Blurs (e58/m2), RecordPair resolves
+   61f178d4 again and copies plane0 of the same texture to preDlss.depth. It checks
+   frame, view, extents, rowBytes=width*4, footprint offset/rowPitch, and the
+   individual marker. Padding removal is correct.
+3. Before Evaluate, the actual tagged debf0c27 snapshot with lifecycle1 uses the
+   shared compute reader and a separate marker. Producer, replay, and tag agree.
+4. The CPU audit compares inputCopy from step 1 with the saved preDlss.depth from
+   step 2. Those versions differ in 2521/2494 words. reason132 follows from the
+   current check and is separate from a producer replay/tag mismatch.
 
-Prześledzono źródła i dane frame32846/32879 (16:23:47/49). Potwierdzona ścieżka:
-1. PostGBufferOverrides / ModifyDepth (e37/m5 w tej samej sygnaturze grafu):
-   po rzeczywistym oryginalnym fullscreen draw observe_depth_draw zapisuje
-   texture t0 przez wspólny compute Load/asuint do prywatnego R32_UINT i jego
-   readback inputCopy. Oddzielnie zachowuje wynik i replay oraz GPU CBV/markery.
-2. Później, przed SetStreamlineConstants w TXAA_Blurs (e58/m2), RecordPair
-   rozwiązuje ponownie61f178d4 i kopiuje plane0 tej samej tekstury do preDlss.depth.
-   Wymagane frame/view/extenty, rowBytes=width*4, footprint offset/rowPitch i
-   indywidualny marker są sprawdzane; stripping paddingu jest poprawny.
-3. Przed Evaluate snapshot rzeczywistego tagged debf0c27, lifecycle1, używa
-   wspólnego czytnika compute i oddzielnego markera. Producent/replay/tag są równe.
-4. CPU audit porównuje inputCopy z pkt1 do zapisanej preDlss.depth z pkt2.
-   Te wersje mają2521/2494 różnych słów. reason132 jest właściwym wynikiem
-   obecnego warunku, nie pomyleniem z producer replay/tag mismatch.
+The COM identity, frame and state consent do not show the invariability of the content between
+points1 and2. The approved graph proves the unambiguous ModifyDepth on the string submission,
+but does not control the full history of later entries to its entry. No footprint, rowPitch or
+indexing error was found in both paths. Load/asuint does not perform conversion, interpolation
+or matching of the usual float32. This did not consider all possible reasons for reading the
+GPU to be excluded.
 
-Tożsamość COM, frame i zgoda stanu nie dowodzą niezmienności zawartości między
-pkt1 i2. Zatwierdzony graf dowodzi jednoznacznego ModifyDepth na submission
-łańcuchu, ale nie kontroluje pełnej historii późniejszych zapisów do jego wejścia.
-Nie znaleziono błędu footprintu, rowPitch ani indeksowania w obu ścieżkach.
-Load/asuint nie wykonuje konwersji, interpolacji ani dopasowania zwykłych float32.
-Nie uznano przez to wszystkich możliwych przyczyn odczytu GPU za wykluczone.
-
-Graph003 ma frame31130 i sigd7670953cff0bf7e, zgodną z sygnaturą F8, lecz
-jego census obejmuje wcześniejsze300 klatek, nie frame32846/32879. Sprawdzono
-DAG osobno dla typu1: e37 ->38..50 ->51..53 ->54..58. Po ModifyDepth a przed
-pre copy61f178d4 ma deklaracje zapisu (access2) w:
-- e37/m9 SetRenderTargetsGBuffer, potem RenderElements/m10;
+Graph003 has a frame31130 and Sigd7670953cff0bf7e, consistent with the F8 signature, but its
+census includes an earlier 300 frames, not frame32846/32879. The DAG was tested separately for
+type1: e37 ->38.50 ->51..53 ->54...58. After ModifyDepth and before the copy61f178d4 has write
+declarations (access2) in:
+- e37/m9 SetRenderTargetsGBuffer, then RenderElements/m10;
 - e50/m27 RenderBackground;
-- e53/m8 i/m11 SetRenderTargetsMain, potem RenderElements/m9 i/m12.
-InitUpscaledDepth występuje w e53/m18, przed późniejszym pre copy. Nie wybieramy
-wymienionego węzła jako sprawcy wyłącznie na podstawie deklaracji lub nazwy.
-Transparents_WeaponAndScreen w tym census deklaruje odczyt(access1), nie zapis;
-nie przypisano więc automatycznie winy lunecie ani temu przebiegowi.
+- e53/m8 i/m11 SetRenderTargetsMain, then RenderElements/m9 i/m12.
+InitUpscaledDepth occurs in e53/m18, before the later pre-copy. We do not select the specified
+node as a perpetrator solely by declaration or name. Transparents_WeaponAndScreen in this
+census declares reading(access1), not recording; so no fault is automatically attributed to
+the telescope or this passage.
 
-Zapisane native/tag różnią się wyłącznie w obszarze native>=0.9 (213862/223341px).
-Liczba tych pikseli jest równa licznikowi weapon_input_pixels wcześniejszego
-producer input, ale to nie wyznacza lokalizacji2521/2494 różnic wejścia.
-Nie ma NaN/Inf/subnormal ani ujemnego zera w zapisanych native/tag. Zera55/36
-nie są liczbą różnic. Sam shader ModifyDepth ma gałąź reprojekcji/zmiany zakresu
-z zależnością od b0/b1/b6/b12 — nie wolno odtwarzać wcześniejszego wejścia
-arbitralną liniową odwrotnością albo epsilon. CPU zapis nie zawiera pełnego
-zamrożonego b6/b0 potrzebnego do takiej analizy, tylko hash/wybrane sprawdzenia.
+Saved native/tag differ only in native area>=0.9 (213862/223341px). The number of these pixels
+is equal to the weapon_input_pixels counter, but this does not determine lokalizacji2521/2494
+differences in input. There is no NaN/Inf/subnormal nor a negative zero in stored native/tag.
+Zera55/36 is not a number of differences. The ModifyDepthshader itself has a
+reprojection or branch change, depending on the b0/b1/b6/b12 — no arbitrary linear inverse or
+epsilon input is allowed. The CPU recording does not contain the full frozen b6/b0 needed for
+such analysis, only hash/wybrane check.
 
-Ograniczenie rozpoznania: inputCopy, targetCopy/replayCopy i pełne stałe są
-zwalniane po audycie; aktualny eksport nie zapisuje wcześniejszego inputCopy,
-mapy różnic ani chronologii rzeczywistych zapisów. Nie można z istniejących
-plików wskazać konkretnego piszącego drawu ani rozstrzygnąć definitywnie między
-późniejszą modyfikacją zasobu a pozostałymi niewidocznymi zdarzeniami odczytu.
-Wniosek niezależnego review jest zgodny z powyższą granicą dowodu.
+Limitation of recognition: inputCopy, targetCopy/replayCopy and full fixed ones are released
+after the audit; current export does not save prior inputCopy, map of differences or
+chronology of actual records. It is not possible to indicate from existing files a particular
+type of print writer or to decide definitively between the subsequent modification of the
+resource and the remaining observed reading events. The request for an independent review is
+consistent with the above limit of proof.
 
-Konieczny następny dowód (do uzgodnienia, NIE implementowany): zachować pełny
-istniejący snapshot wejścia producenta i zamrożone stałe, porównać bitowo z późną
-głębią i wyeksportować współrzędne/wartości różnic. Dla TEJ SAMEJ klatki zachować
-submission/list generations oraz faktycznie związane writable views/PSO/rodzaj
-komendy. Snapshoty po kolejnych etapach powinny zawęzić pierwszy zmieniający
-węzeł, potem draw/clear/copy/dispatch/alias. Odczyty muszą respektować rzeczywiste
-stany — nie wolno wstawiać SRV odczytu podczas DEPTH_WRITE ani zgadywać StateBefore.
-Użyć istniejących observerów i pełnych porównań, budżetów/fence/markerów, bez
-usunięcia reason132 ani promowania późnego geometry depth do wejścia DLSS.
+The necessary next proof (to be agreed, NOT implemented): keep full existing snapshot of the
+producer's input and frozen solid, compare bit with late depth and export the
+coordinates/value of the differences. For THIS frame keep submission/list generation and
+actually related Writable views/PSO/rodzaj commands. Snapshots after subsequent steps should
+narrow down the first changing node, then draw/clear/copy/dispatch/alias. The readings must
+respect the actual states – you must not insert SRV readings during DEPTH_WRITE or guess
+StateBefore. Use existing observers and full comparisons, budgets/fence/markers, without
+removing reason132 or promoting late geometers of depths to enter DLSS.
 
-W tym rozpoznaniu nie zmieniono kodu, tolerancji ani źródłowych przechwyceń,
-nie przygotowano buildu. Roboczy bytecode oryginalnego PS/deasemblację usunięto.
+This diagnosis does not change the code, tolerance or source capture, build has not been
+prepared. Works bytecode of the original PS/deasemblacjze removed.
 
-## 0.31.0 / cvdc.35 — wejście ModifyDepth i dziennik tej samej klatki
+## 0.31.0 / cvdc.35 — input ModifyDepth and log of the same frame
 
-Camera API8 dopisuje camera_depth_input_pixels i camera_depth_trace na końcu
-rg_host. JSON37. Skinning API10, mask6, owner1 i legacy prefiksy są zachowane.
-Eksport ponownie wymaga fence/markerów istniejącego inputCopy/constantsRb;
-nie nagrywa drugiej, późniejszej kopii wejścia. DDS R32_FLOAT zachowuje bity
-compute R32_UINT. Pełna mapa R32_UINT 0/1 musi dać licznik audytu bit-exact.
-Nie zmienia to reason132, replay/tag comparisons ani correction_verified.
+Camera API8 adds camera_depth_input_pixels and camera_depth_trace at the end of rg_host.
+JSON37. Skinning API10, mask6, owner1 and prefixes are preserved. Exports re-require
+fence/markers existing inputCopy/constantsRb; does not record a second, later copy of the
+input. DDS R32_FLOAT retains bits compute R32_UINT. A full map of R32_UINT 0/1 has to give a
+bit-exact audit counter. This does not change the reason132, replay/tag comparisons or
+correction_verified.
 
-Journal przygotowuje storage przed nagrywaniem grafu, lecz publikuje klatkę
-dopiero po wszystkich alokacjach arm. Obejmuje wszystkie workery tej klatki;
-filtr źródłowego COM następuje po rozpoznaniu rzeczywistego t0 producenta.
-Nie kończy obserwacji przy callbacku snapshotu (CPU może nagrywać w innej
-kolejności). PrivateDepthWork wyklucza własne replay, w których g_om omija
-zwykłą obserwację. Dziennik nie wstawia dodatkowych komend GPU ani barier.
+The Journal prepares the storage before recording the graph, but publishes frame only after
+all the allocations of the arm. It includes all the workers of this frame; the source filter
+COM follows the identification of the actual t0 producer. It does not complete the
+observation at the callback snapshot (CPU can record in a different order). PrivateDepthWork
+excludes its own replay in which g_om bypasses the usual observation. The journal does not
+insert additional GPU commands or barriers.
 
-Hooki COM: Draw12, Indexed13, CopyTexture16, CopyResource17, CopyTiles18,
-Resolve19, ClearDSV47, Discard51, Indirect59; dla zweryfikowanego interfejsu4:
-ResolveRegion64, BeginRenderPass68, EndRenderPass69. Alias i Bundle używają
-istniejących hooków26/27. Typy i sloty sprawdzone z SDK26100 C-vtable.
-Zakładanie/odpinanie jest symetryczne, bazowy obszar VirtualProtect sięga59.
-Pierwotne argumenty/wywołania są przekazywane bez zmiany; poza capture obserwacja
-kończy się na wczesnej kontroli frame. Nie dodano nowych hooków natywnych gry.
+Hooks COM: Draw12, Indexed13, CopyTexture16, CopyResource17, CopyTiles18, Resolve19,
+ClearDSV47, Discard51, Indirect59; for a verified interface4: ResolveRegion64,
+BeginRenderPass68, EndRenderPass69. Alias and Bundle use existing hooks26/27. Types and slots
+tested with SDK26100 C-vtable. The setting/ detaching is symmetric, the base area of
+VirtualProtect reaches 59. The original argumenty/wywoZZZZZZ is passed unchanged; in addition
+to the capture observation ends with early frame control. No new hooks of native games have
+been added.
 
-Mapa grafu powstaje przy tej samej walidacji type1 co maska. CPUtype0 jest
-pomijany. Wspólny submission_rank pozwala porównać tylko niezerową, identyczną
-generację listy; member_order nie porządkuje różnych workerów. Brak/niejednoznaczny
-leaf, nieznany cel, alias/bundle/render-pass/indirect oraz nieznany PSO są jawne.
-target_matches=true oznacza ten sam COM, null nieznany cel. Pole depth_write
-pochodzi z oryginalnego PSO w istniejącym census; brak obserwacji nie znaczy false.
-Żaden wpis nie stanowi samodzielnego potwierdzenia, że dany piksel się zmienił.
+The graph map is created with the same type1 validation as the mask. CPUtype0 is omitted. The
+common submission_rank allows you to compare only the non-zero, identical generation of the
+list; member_order does not clean up the different workers. Missing or ambiguous leaf, unknown
+target, alias/bundle/render-pass/indirect and unknown PSO are explicit. target_matches=true
+means the same COM, null unknown target. The depth_write field comes from the original PSO in
+the existing census; no observation means false. No entry provides an independent confirmation
+that the pixel has changed.
 
-4MiB entry storage, 1024 pojedyncze resource pins i dwie mapy8192 nodes są
-rozliczane w host CPU64MiB; kopie klienta w jego CPU64MiB. Kap sprawdzany jest
-przed wzrostem wektora, overflow nie obcina listy. Resource pins idą przez retire.
-Oba DDS dodano do limitu obrazów, needed i allowlist/RemovePending. JSON ze
-stałymi i zdarzeniami powstaje przed sprawdzeniem wolnego miejsca.
+4MiB entry storage, 1024 single resource pins and two maps8192 nodes are accounted for in the
+CPU64MiB host; customer copies in its CPU64MiB. Kap is checked before the vector grows,
+overflow does not cut the list. Resource pins go through retire. Both DDS added to the image
+limit, needed and allowlist/RemovePending. JSON with constants and events arises before
+checking the free space.
 
-Niezależny review znalazł i po poprawkach sprawdził: przedwczesne uzbrojenie
-klatki, nieudowodniony porządek cross-list, brak oznaczenia unknown target,
-nierozliczoną roboczą mapę grafu i błędne pola formatu wejścia. Nie zwiększono
-tolerancji, nie usunięto istniejących kontroli. Runtime i przyczynowość różnic
-w ujęciach z karabinem wymagają nowych danych; crash BufferRef nie jest naprawiony.
+An independent review found and after the amendments checked: premature frame armaments,
+unproven cross-list order, no sign of unknown target, unaccounted-out graph work map, and
+faulty entry format fields. No tolerance, no existing controls removed. Runtime and causality
+of differences in rifle shots require new data; the crash BufferRef is not repaired.
 
-Weryfikacja 0.31.0: Debug i Release MSVC/CMake exit0. Jednorazowy harness wykonał
-rzeczywiste DepthDifference, Metadata, WriteDds i RemovePending: signed-zero,
-1ULP, NaN payload, infinity, błędny extent, JSON z escaping/null oraz ochrona
-obcych plików i sprzątanie obu nowych DDS — PASS. Osobny strict parser JSON37
-oraz odczyt nagłówków DX10 i payloadów DDS potwierdził formaty41/42 i pełne bity.
-Harness12 rzeczywistych wrapperów COM potwierdził wszystkie argumenty i jedno
-wywołanie oryginału; nie zastępuje to testu zakładania hooków w grze. Sloty
-sprawdzono również programowo z C-vtable SDK26100. Rzeczywisty comparator
-sprawdzono dla type1, samej generacji oraz unknown przy cross-list/list_id0.
-Stary tekstowy prefiks rg_host zachowany. Końcowy niezależny rereview nie znalazł
-nowych blokujących luk. Dwa ostrzeżenia C4996 u8path w upstream pozostają bez zmian.
+Verification 0.31.0: Debug and Release MSVC/CMake exit0. One-time harness made real
+DepthDifferenceMetadata, WriteDds i RemovePending: signed-zero, 1ULP, NaN Payload, infinity,
+wrong extent, JSON from escaping/null and protection of foreign files and cleaning of both new
+DDS — PASS. Separate strict parser JSON37 and reading of DX10 and payload headers DDS confirmed
+formaty41/42 Harness12 actual wrappers COM confirmed all arguments and one call of the
+original; this does not replace a test of setting hooks in the game. Slots were also tested
+programically with C-vtable SDK26100. The actual compactor was tested for type1, the same
+generation and unknown at the same time. cross-list/list_id0. Old text prefix rg_host
+preserved. The final independent review did not find new blocking gaps. Two warnings C4996
+u8path in the upstream remain unchanged.
 
-ZIP 0.31.0: 803548 B, SHA256
-81f23f7d957a1d11a159fe67b1b7dd7e212d17ec92ae27e180c2951abce112c5.
-CRC i dokładna allowlist6 plików poprawne; oba DLL oraz licencje/manifest zgodne
-bajtowo z Release. Załadowany eksport build identity potwierdza ABI2,
-cvdc.35/mask6/skinning10/camera8 i odrzuca ABI1. Nie uruchamiano gry w ramach
-tej weryfikacji. Odbiór wymaga nowych F8; nie deklarujemy naprawy różnic132
-ani awarii BufferRef. Pliki robocze i poprzedni ZIP usunięte po weryfikacji paczki.
+ZIP 0.31.0: 803548 B, SHA256 81f23f7d957a1d11a159fe67b1b7dd7e212d17ec92ae27e180c2951abce112c5.
+CRC and accurate allowlist6 files correct; both DLL and licencje/manifest by default with
+Release. Loaded export build identity confirms ABI2, cvdc.35/mask6/skinning10/camera8 and
+rejects ABI1. No games were launched as part of this verification. Receipt requires new F8; we
+do not declare the repair of differences132 or failure of BufferRef. Working files and
+previous ZIP deleted after verification of the package.
 
-## Odbiór 0.31.0 — siedem F8 z 2026-11-23
+## In-game validation of 0.31.0 — seven F8 captures on 2026-11-23
 
-Przechwycenia 00:09:22/27/33 i 00:12:42/50/54/59, sesja logów 00:05:55.
-Wszystkie complete=true, wersja0.31.0, JSON37. Sprawdzono rzeczywiste nagłówki
-i rozmiary wszystkich DDS, strict JSON capture i 165 definicji rigów. Każde
-wejście ModifyDepth ma 1485x835, pełne1004 słowa zamrożonych stałych; mapa R32_UINT
-jest dokładnie równa bitowej różnicy między input i pre_dlss/depth w każdym
-pikselu. Post RGB/depth2560x1440. Nie zmieniono źródłowych przechwyceń.
+Capture 00:09:22/27/33 i 00:12:42/50/54/59, log session 00:05:55. All complete=true,
+version0.31.0, JSON37. Checked the actual headers and sizes of all DDS, strict JSON capture
+and 165 definition of rigs. Every entry ModifyDepth has 1485x835, full 1004 words frozen
+solids; map R32_UINT is exactly equal to the bit difference between input and pre_dlss/depth
+in each pixel. Post RGB/depth2560x1440. Source captures have not been changed.
 
-| F8 | Różnice input/saved geometry | Audyt depth | Audyt kamery po DLSS |
+| F8 | Differences input/saved geometers | Audit of the depth | Camera audit after DLSS |
 | --- | ---: | --- | --- |
-| 00:09:22 | 0 | verified | verified |
-| 00:09:27 | 0 | verified | verified |
-| 00:09:33 | 0 | verified | verified |
-| 00:12:42 (nóż) | 0 | verified | position_mismatch |
-| 00:12:50 (karabin z optyką) | 2495 | reason132 | macierze verified, depth unverified |
-| 00:12:54 (karabin z optyką) | 2490 | reason132 | position_mismatch |
-| 00:12:59 (pistolet) | 0 | verified | verified |
+| 00:09:22 | 0 | Verified | Verified |
+| 00:09:27 | 0 | Verified | Verified |
+| 00:09:33 | 0 | Verified | Verified |
+| 00:12:42 (Knive) | 0 | Verified | position_mismatch |
+| 00:12:50 (optical carabine) | 2495 | reason132 | verified matrix, depth unverified matrix |
+| 00:12:54 (optical carabine) | 2490 | reason132 | position_mismatch |
+| 00:12:59 (pistol) | 0 | Verified | Verified |
 
-We wszystkich siedmiu replay_differences=0, producer_tag_differences=0,
-invalid_pixels=0, state proofs i producer constants/camera/pixel mapping verified.
-Różnice geometry/tag w scenach z bronią to osobna, oczekiwana modyfikacja wejścia
-DLSS; nie mylić jej z2495/2490 różnicami wcześniejszego input względem geometry.
+In all seven replay_differences=0, producer_tag_differences=0, invalid_pixels=0, state proofs
+and producer constants/camera/pixel mapping verified. Differences of geometry/tag in weapons
+scenes are a separate, expected modification of the DLSS input; do not confuse it with the
+z2495/2490 differences of previous input against geometry.
 
-Obie niezerowe mapy pokazują obrzeża szkła optyki, potwierdzone oglądem wycinków
-RGB z naniesionymi rzeczywistymi różnicami. Bounding boxes w native:
-00:12:50 x961..1151,y555..742; 00:12:54 x957..1149,y557..742.
-Wszystkie różniące się późniejsze wartości są większe od wcześniejszych;
-maksymalne przyrosty około0.0002979/0.0002977. Nie ma zer/NaN/Inf w tych pikselach.
+Both non-zero maps show the periphery of optical glass, confirmed by the viewing of RGB
+clippings with real differences. Bounding boxes in native: 00:12:50 x961.1151,y555..742;
+00:12:54 x957.1149,y557..742. All the different later values are greater than before; maximum
+increments around0.0002979/0.0002977. There is no zer/NaN/Inf in these pixels.
 
-Dziennik obu frame wskazuje jeden zaobserwowany indexed draw z potwierdzonym
-celem geometry depth, depth-write=true, GREATER_EQUAL i viewport MinDepth0.9,
-MaxDepth1 między snapshotami: graph53/member13, CRenderNode_RenderElements,
-VS8828227dde9fbfc7079a1f0c4d405595. Pozostały indexed draw oraz RenderBackground
-mają depth-write=false. W pięciu ujęciach bez różnic nie ma takiego writable
-draw między punktami. To silnie wskazuje późniejszy depth pass optyki, lecz
-coverage_unknown=true oraz brak per-draw snapshotów/markerów nie uprawniają
-do ogłoszenia pełnego dowodu przyczynowości każdego piksela.
+The log of both frames indicates one observed indexed draw with a confirmed target of depth
+geometers, depth-write=true, GREATER_EQUAL and a viewport MinDepth0.9, MaxDepth1 between
+snapshots: graph53/member13, CRenderNode_RenderElements, VS8828227dde9ffffc7079a1f0c4d405595.
+Other indexed draw and RenderBackground have a depth-write=false. In five shots without
+differences there is no such written draw between points. This strongly indicates the later
+depth pass of the optics, but coverage_unknown=true and the absence of per-draw
+snapshots/markers do not entitle to declare full evidence of the causality of each pixel.
 
-Osobno kontrola pozycji SL kontra cb12 viewToWorld odrzuca Z:
-00:12:42 różnica0.0000991821m przy limicie0.0000957598m;
-00:12:54 różnica0.0000839233m przy limicie0.0000765371m.
-GPU projection jest verified; źródłowe world/view i SL axes są dostępne.
-Tak małe przekroczenie nie dowodzi przesunięcia klatki ani nie uprawnia do
-podniesienia tolerancji. Wymaga rozpoznania pochodzenia i błędu arytmetyki
-pozycji, zanim zmienimy warunek. max_position_error pozostaje null, ponieważ
-funkcja wraca przed przypisaniem zagregowanego wyniku — zapis przyczyny nie
-powinien tracić zaobserwowanej liczby przy odrzuceniu.
+A separate control of the SL vs. cb12 viewToWorld positions rejects Z: 00:12:42
+difference0.0000991821m at the limit0.0000957598m; 00:12:54 difference0.0000839233m at the
+limit0.0000765371m. GPU projection is verified; source world/view and SL Axes are available.
+Such a small excess does not prove a frame shift or entitles to increase tolerance. It
+requires recognition of the origin and error of the position arithmetic before changing the
+condition. max_position_error remains null as the function returns before assigning the
+aggregate result — the recording of the cause should not lose the observed number when
+rejected.
 
-Znaleziono również błąd diagnostyczny: graph_probe::Shaders.h nie jest zerowane,
-gdy dany etap nie ma bytecode/has, natomiast traceDepthCommand kopiuje oba hashe
-bez kontroli shaders.has. Pole PS równe20000000000000002f00000000000000 nie
-stanowi wiarygodnej identyfikacji. Wymagana późniejsza poprawka eksportu
-nieznanego/brakującego etapu jako null i propagacja maski obecności; nie używać
-tego PS hasha do audytu lub whitelisty. Nie zmieniano teraz kodu ani API.
+The diagnostics also exposed an error. graph_probe::Shaders.h is not cleared when
+an individual stage has no bytecode/has flag, and traceDepthCommand copies both
+hashes without checking shaders.has. The PS field 20000000000000002f00000000000000
+is unreliable as an identifier. A later change must export unknown or missing
+stages as null and propagate the presence mask. Exclude this PS hash from auditing
+and allowlists. The code and API were unchanged at this stage.
 
-457/457 eksportowanych próbek ma dowód GPU/source/world/draw, collection jest
-kompletna, konflikty w checks0, brak graph fallback. Widoczne ID8/10/14/18/14/16/16.
-To nie jest nowa deklaracja kompletności wszystkich rigów/materiałów ani
-wizualnego dopasowania każdego szkieletu. Log kończy się normalnym unload00:13:43;
-ta sesja nie rozstrzyga osobnego crasha BufferRef. Użytkownik wcześniej zgłosił
-brak crasha na trasie/misji Motorbreath z wyłączoną paczką; wynik porównania
-REDGraph bez kolektora nie został jeszcze przekazany.
+457/457 exported samples have the proof of GPU/source/world/draw, collection is complete,
+conflicts in checks0, no graph fallback. Visible ID8/10/14/18/14/16/16. This is not a new
+declaration of completeness of all rigs/materials or visual fit of each skeleton. Log ends
+with normal unload00:13:43; this session does not resolve a separate crash BufferRef. The user
+has previously reported a missing crash on trasie/misji Motorbreath with the switched off
+package; comparison result REDGraph without the collector has not yet been transmitted.
 
-## 0.32.0 / cvdc.36 — rozpoznanie i implementacja wspólnego sposobu
+## 0.32.0 / cvdc.36 — recognition and implementation of a common way
 
-Rozpoznanie przed kodem:35 zachowanych próbek z GPU b1 i SL position, w tym
-obie odrzucane kamery i starsze próby. Każda ma exact float32(int32 row38)*2^-17
-równy SL.position. Dwa odrzucenia wynikały z innego źródła porównania — translacji
-inverse cb12. Native7ee736..7ee773 konwertuje source int32 przez cvtdq2ps/mulss
-do node+1a0/1a4/1a8; stała37b97dc w PE wynosi dokładnie2^-17.7eebb6..7eebc6
-kopiuje XYZ do publicznego Constants.position, call7eecb2/return7eecb8.
-Nowe adnotacje audytu są w engine_250.hpp; bez nowych hooków i zgadywania adresów.
+Recognition before code:35 preserved samples from GPU b1 and SL position, including both
+rejected cameras and older attempts. Each has an exact float32(int32 row38)*2^-17 equal to
+SL.position. Two rejections resulted from a different source of comparison — translation
+inverse cb12. Native7ee736.7ee773 converts source int32 by cvtdq2ps/mulss to node+1a0/1a4/1a8;
+constant37b97dc in PE is exactly 2^-17.7eebb6.7eebc6 copies of XYZ to public
+Constants.position, call7eecb2/return7eecb8. New audit endorsements are in engine_250.hpp;
+without new hooks and guessing addresses.
 
-Wspólna reguła dla późniejszych zmian głębi nie zależy od optyki, hasha materiału,
-położenia w kadrze, zakresu0.9 czy liczby zmienionych pikseli. API9 dopisuje
-producer_chain_verified, przyczynę, wejściową tożsamość i świadectwo snapshotu,
-relation do późniejszej geometrii oraz licznik niepoprawnych pikseli producenta.
-Całe obrazy input/target/replay/tag nadal są porównywane bitowo, stałe/mapowanie/
-stany/markery/fence pozostają obowiązkowe. Nowy dowód wymaga tego samego
-zaobserwowanego źródła (inny COM nie jest zgadywany). Późniejszy snapshot ma
-niezależną relation:0 unavailable,1equal,2changed,3different resource.
+The common rule for later depth changes does not depend on the optics, hash material, frame
+position, range 0.9 or number of changed pixels. API9 adds producer_chain_verified, cause,
+input identity and testimony of snapshot, relation to later geometry and counter of invalid
+pixels of the producer. All input/target/replay/tag images are still compared bitually,
+constant/mapping/ stany/markery/fence remain mandatory. New evidence requires the same
+observed source (another COM is not guessed). The later snapshot has an independent relation:
+0 unavailable,1equal,2changed,3different source.
 
-Legacy correction_verified i camera gpu_link_verified nie zmieniają znaczenia.
-Niezależne producer_chain_gpu_link_verified kolektora przechodzi dopiero po
-pełnej kontroli GPU/SL. Kamera porównuje canonical position dokładnie, bez
-epsilon; dawne inverse błędy i limity są wyłącznie diagnostyką. Odrzucenia
-zachowują składowe i NaN/null. Geometry_depth i post mask nadal opisują późny
-snapshot, a RGB po DLSS jest temporalne; żaden nowy bit nie dowodzi ich
-pixel-exact zgodności z wcześniejszym wejściem. Nie promujemy broni/nieznanych
-materiałów do maski, nie zmieniamy obrazu ani zakresu źródeł NPC.
+The correction_verified and the camera gpu_link_verified do not change the meaning.
+Independent producer_chain_gpu_link_verified collector passes only after full control of
+GPU/SL. The camera compares the canonical position exactly, without epsilon; the old inverse
+errors and limits are only diagnostics. The rejections retain the component and NaN/null.
+Geometry_depth and post masks continue to describe the late snapshot, and RGB after DLSS is
+temporal; no new bit proves their pixel-exact compatibility with the earlier input. We do not
+promote broni/nieznanych material to the mask, we do not change the image or range of NPC
+sources.
 
-Shader census zeruje Shaders.h, journal kopiuje hash tylko przy znanym has bit.
-Null znaczy brak dowodu etapu. Nowy shader_hash_known_mask wypełnia dawny
-padding API8 event (offset156,sizeof160); static_assert chroni legacy stride.
-Sufiks rg_camera_depth jest kopiowany przez dotychczasowy capacity wrapper.
-Budżety CPU/GPU i dotychczasowe zasoby pozostają; brak nowych shaderów lub
-komend GPU. JSON38, camera API9, skinning10/mask6/owner1 bez zmian.
+Shader census zeros Shaders.h, journal copy hash only at known has bit. Null means no proof of
+stage. The new shader_hash_known_mask fills the former padding API8 event
+(offset156,sizeof160); static_assert protects stride legacies. The uffix rg_camera_depth is
+copied by the previous capacity wrapper. The budgets of CPU/GPU and the existing resources
+remain; no new shaders or GPU commands. JSON38, camera API9, skinning10/mask6/owner1
+unchanged.
 
-Review wykrył i skorygował dwie luki: nowe świadectwo nie może zmieniać znaczenia
-starego gpu_link_verified; nowe reason musi być finalizowane również przy
-wcześniejszych wyjściach Map/marker/extent/overflow. Ponowny review nie znalazł
-nowych blokujących problemów; NaN aggregate również poprawiono do null.
+The review detected and corrected two gaps: the new certificate cannot change the meaning of
+the old gpu_link_verified; the new reason must also be finalized with the earlier
+Map/marker/extent/overflow. outputs A new review has not found new blocking problems; NaN
+aggregate has also been improved to null.
 
-Weryfikacja0.32: Debug i Release MSVC/CMake exit0. Jednorazowy harness wykonał
-rzeczywiste funkcje VerifyCameraPosition/VerifyCaptureCameras/verifyDepthDomains
-oraz Metadata.35 zapisanych pozycji exact (stare kryterium odrzucało2), wszystkie
-7 pełnych ścieżek kamery z ostatnich F8 i oba rozdzielone świadectwa — PASS.
-Granice int32/int24 i niezależna konwersja SSE zgodne. Zmiana1ULP każdej osi,
-NaN oraz16 brakujących/nieprawidłowych dowodów głębi są odrzucane. Sprawdzono
-4 przyczyny terminalne Map/marker/extent/overflow. Struktury starego API mają
-identyczne offsety wszystkich pól i stride event160; tablica rg_host niezmieniona.
-Strict JSON38 potwierdził null absent/unknown VS/PS oraz null agregatu NaN,
-legacy flagsfalse przy independent chaintrue i jawne etapy obu obrazów.
-Review i rereview bez dalszych blokujących usterek. Odpowiednie stałe/tolerancje,
-pełne porównania, graf/frame/view i marker/fence pozostają zachowane.
+Verification0.32: Debug and Release MSVC/CMake exit0. One-time harness has performed actual
+functions VerifyCameraPosition/VerifyCaptureCameras/verifyDepthDomains and Metadata.35
+recorded exact items (old criterion rejected2), all 7 full camera paths from the last F8 and
+both separated certificates — PASS. Borders int32/int24 and independent conversion of SEZ
+compatible. Change1ULP of each axis, NaN and16 missing/irregular evidence of depth are
+rejected. 4 terminal causes Map/marker/extent/overflow. The structures of the old API have
+identical offsets of all fields and stride event160; an array rg_host Still unchanged. Strict
+JSON38 confirmed null absent/unknown VS/PS and null aggregate NaN, flagsfalse legacy at
+independent chaintree and explicit the stages of both images. Review and review without
+further blocking faults. Appropriate constants/tolerances, complete comparisons,
+graf/frame/view i marker/fence remain preserved.
 
-ZIP0.32.0:806099B, SHA256
-504fb553e578561e96a095570be4e701d2a8e21dac979744d29aae539a584295.
-CRC, allowlist6 plików, zgodność wszystkich plików ZIP z Release i źródłowym
-manifestem — PASS. Załadowany eksport hosta potwierdził ABI2/cvdc.36/camera9,
-skinning10/mask6 i odrzucenie ABI1. Warnings C4996 u8path pozostają upstream;
-harness miał wyłącznie lokalne ostrzeżenia shadowing fixture. Nie testowano
-nowego DLL w grze. Reanaliza starych F8 nie jest odbiorem nowej wersji runtime.
-Usunięto tymczasowy harness, backup i poprzedni ZIP po weryfikacji nowej paczki;
-nie zmieniano instalacji gry ani danych użytkownika. Crash BufferRef nie jest
-objęty tym zakresem ani uznany za naprawiony.
+ZIP0.32.0:806099B, SHA256 504fb553e578561e96a095570be4e701d2a8e21dac979744d29aae539a584295.
+CRC, allowlist6 files, compatibility of all ZIP files with Release and source manifesto —
+PASS. Loaded host export confirmed ABI2/cvdc.36/camera9, skinning10/mask6 and rejection of
+ABI1. Warnings C4996 u8path remain upstream; haness had only local hacking fixture warnings.
+No new DLL was tested in the game. Reanalysis of old F8 is not a receiver of a new runtime
+version. Temporary hardness, backup and previous ZIP after verification of the new package; no
+installation of the game or user data was changed. Crash BufferRef is not covered by this
+scope or considered to be fixed.
 
-## Odbiór runtime 0.32.0 — F8 z 2026-11-23 01:10
+## In-game validation of 0.32.0 — F8 captures on 2026-11-23 at 01:10
 
-Dwa nowe complete=true/JSON38:01:10:03 (30588684-3986-4FBB-A782-E5A79FDDDDFE)
-i01:10:07 (18290889-ED5B-4B0A-8EA5-F41964243EC4), oba z pistoletem widocznym w RGB.
-producer_chain_verified i camera producer_chain_gpu_link_verified true,
-reason0; relation1, legacy correction_verified/gpu_link_verified true.
-Input/replay/tag różnice0, producer invalid0; weapon_input_pixels52445/51007.
-GPU_origin_exact=true, wszystkie XYZ errors0. Błąd inverse0.0001220703125m/0
-pozostał wyłącznie diagnostyką. GPU projekcja, SL i pełny łańcuch depth verified.
+Two new complete=true/JSON38:01:10:03 (30588684-3986-4FBB-A782-E5A79FDDDFE) i01:10:07
+(18290889-ED5B-4B0A-8EA5-F41964243EC4), both with a pistol visible in RGB.
+producer_chain_verified and camera producer_chain_gpu_link_verified true, Reason0; relation1,
+legacy correction_verified/gpu_link_verified true. Input/replay/tag difference0, producer
+invalid0; weapon_input_pixels52445/51007. GPU_origin_exact=true, all XYZ errors0. Error
+inverse0.0001220703125m/0 remained only diagnostic. GPU projection, SL and full chain of
+pedestrian verified.
 
-Sprawdzono strict JSON capture i rigs, rozmiary/formaty wszystkich DDS,
-rzeczywistą mapę różnic versus input i saved depth (wszystkie bity),1004 stałe.
-Znane maski shaderów odpowiadają hashowi; nieznany/brakujący PS i VS mają null.
-477/488 wpisów ma wyłącznie VS; błąd śmieciowego PS hasha nie powrócił.
-62/62 i109/109 próbek GPU, collection_incomplete=false, conflicts0,
-widoczne ID16/24. Nie deklaruje to kompletności wszystkich materiałów/kości.
+Validation checked strict capture and rig JSON, all DDS sizes and formats, and
+the actual difference map versus input and saved depth for all bits and 1004
+constants. Known shader presence masks agree with the hashes. Unknown or absent
+PS and VS fields are null. Of the 488 entries, 477 are VS-only, and the spurious
+PS hash did not recur. The 62/62 and 109/109 GPU samples have
+collection_incomplete=false, conflicts0, and visible IDs16/24. This evidence
+covers the observed materials and bones.
 
-Ta próba potwierdza runtime nowej kontroli pozycji i poprawionego eksportu,
-ale nie wykonuje rozdzielonej gałęzi relation2 z karabinem/optyką — do jej
-odbioru potrzebne są odpowiednie nowe F8. Ostatni log ma normalny unload01:11:44.
-RGB/depth nie zawiera audio, więc przechwycenia nie rozstrzygają braku SFX
-ani osobnej awarii BufferRef. Nie zmieniono kodu ani źródłowych danych.
+This attempt confirms the runtime of the new position control and improved export, but does
+not perform the separated relation2 branch with rifle and optics — to receive it a suitable
+new F8. The last log has a normal unload01:11:44. RGB/depth does not contain audio, so
+captures do not resolve the absence of SFX or a separate BufferRef failure. No code or
+source data has been changed.
 
-## Odbiór runtime 0.32.0 — optyka, 2026-11-23 01:23
+## In-game validation of 0.32.0 — optics on 2026-11-23 at 01:23
 
-Trzy nowe F8 complete=true/JSON38:01:23:35/38/50. Ogląd RGB potwierdził
-karabin z optyką we wszystkich trzech, w ostatnim inny układ broni/celownika.
-Kamera GPU/SL oraz canonical origin exact są verified, błędy XYZ0.
-producer_chain_verified i producer_chain_gpu_link_verified true, chain_reason0;
-replay_differences/tag_differences/producer_invalid_pixels0. Stany/stałe/
-pixel mapping również verified. Relation2 i legacy correction/gpu_linkfalse
-pozostają jawne; input kontra późniejsze geometry różni2523/2493/1874 piksele.
-Mapa DDS jest dokładnie równa porównaniu wszystkich słów obu zapisanych obrazów.
-Są to różne punkty odczytu, nie awaria replay ani fałszywy pozytywny legacy dowód.
+Three new F8 complete=true/JSON38:01:23:35/38/50RGB's inspection confirmed the rifle with
+optics in all three, in the last other arrangement broni/celownika. Camera GPU/SL and
+canonical origin effect are verified, XYZ0 errors. producer_chain_verified i
+producer_chain_gpu_link_verified true, chain_reason0;
+replay_differences/tag_differences/producer_invalid_pixels0. Stany/sta/ pixel mapping also
+verified. Relationship2 and Legacy correction/gpu_linkfalse remain explicit; input versus
+subsequent latitudes2523/2493/1874 pixels. The DDS map is exactly equal to the comparison of
+all the words of both saved images. These are different read points, not a replay failure or
+false positive legacy proof.
 
-Sprawdzono wszystkie rozmiary/formaty DDS, strict capture/rig JSON oraz maski
-obecności hashy (nieznane/nieobecne pola null). Próbki GPU29/29,30/30,125/125,
-bez collection_incomplete i konfliktów checks; world/source/draw flags verified.
-Widoczne ID22/22/16 nie oznaczają kompletnego szkieletu każdego widocznego NPC.
-Łącznie z dwoma F8 z pistoletem potwierdza to zakres poprawek0.32 w runtime,
-w tym rozdzieloną gałąź optyki. Nie rozszerza tego na wszystkie stany gry,
-materiały ani pełną stabilność; osobna przyczyna BufferRef nadal nieustalona.
+All DDS formats and sizes, strict capture/rig JSON, and hash presence masks were
+checked. Unknown or absent fields are null. GPU samples were 29/29, 30/30, and
+125/125, with no collection_incomplete or conflicting checks and verified
+world/source/draw flags. Visible IDs 22/22/16 do not establish complete skeletons
+for every visible NPC. Together with two pistol F8 captures, this verifies the
+runtime scope of 0.32 fixes, including the separate optics branch. The results
+cover the recorded game states, materials, and stability conditions. The separate
+BufferRef issue remains unresolved.
 
-Użytkownik zgłosił samodzielne rozwiązanie problemu dźwięku. Nie podał sposobu
-ani przyczyny; nie przypisujemy rozwiązania naszej paczce ani nie wnioskujemy
-na tej podstawie winy/niewinności hooków. Bez nowych zmian kodu i buildu.
+The user has submitted a stand-alone solution to the sound problem. He has not given a way or
+cause; we do not assign the solution to our package or apply winy/niewinnosci hooks on this
+basis. No new code changes or builds.
 
-## Decyzja użytkownika — odłożenie diagnostyki crasha
+## User decision — postpone crash diagnostics
 
-Użytkownik zdecydował na razie pozostawić bez dalszych prac awarię analizowaną
-w konkretnej sytuacji na trasie/misji Motorbreath. Nie traktujemy jej obecnie
-jako blokady domknięcia PoC. Nie przygotowujemy proponowanej paczki REDGraph-only,
-nowych hooków diagnostycznych ani kolejnych prób izolacji. Dotychczasowe raporty
-pozostają materiałem diagnostycznym, bez rozstrzygnięcia przyczyny i bez deklaracji
-naprawy lub potwierdzonej winy moda. Następny zakres to obsługa użytkowa kolektora.
+The user has decided to leave without further work the failure analysed in a specific
+situation on the trasie/misji Motorbreath. We do not currently treat it as a lock of the PoC
+lock. We do not prepare the proposed REDGraph-only package, new diagnostic hooks or further
+isolation attempts. The reports so far remain diagnostic material, without a solution to the
+cause and without a declaration of repair or confirmed fault mod.
 
-## 0.33.0 — komunikaty kolektora przy prezentacji
+## 0.33.0 — collector messages at presentation
 
-Kolektor używa tej samej paczki źródeł i zweryfikowanego buildu cvdc.36. Tekst
-statusu i wskaźnik `REC` przekazuje do istniejącego companion draw dla
-audytowanego `m_present`, z ograniczeniem zakresu do `CRenderNode_RenderFinal2D`.
-Pre i post RGB zachowują wcześniejsze węzły readbacku. Rejestrację towarzyszącego
-przebiegu potwierdzono przy uruchomieniu 2.5. Próba podczas faktycznego
-przechwycenia ma potwierdzić widoczność komunikatów na ekranie i ich brak
-w obu RGB. Kamera API9, skinning API10, mask API6 i owner API1 są używane
-przez oba tryby. Pełny eksport dziennika `ModifyDepth` należy do diagnostyki.
+Collector uses the same source package and verified cvdc.36 build. Status text and indicator
+`REC` transmit to the existing company the raw material for the audited `m_present`, with a
+limited scope to `CRenderNode_RenderFinal2D`Pre and post RGB retain the earlier readback
+nodes. 2.5The attempt during the actual capture is to confirm the visibility of the
+messages on the screen and their absence in both RGB. API9 camera, skinning API10, API6 mask
+and Owner API1 are used by both modes. Full log export `ModifyDepth` is for diagnostic use.
 
-## 0.34.0 / cvdc.37 — niezależne okna przechwycenia
+## 0.34.0 / cvdc.37 — independent capture windows
 
-Kolektor używa rozszerzenia na końcu `rg_host` z osobnym wyborem maski,
-dowodu kamery, obserwacji projekcji Streamline, wejścia DLSS, audytu producenta
-i dziennika. Dotychczasowy `mask_arm` włącza wszystkie wcześniej powiązane
-obserwacje. ABI identyfikacji buildu pozostaje 2, camera API ma wersję 10,
-mask API 6, skinning API 10, owner API 1. Baza upstream i SDK są przypięte
-jak w cvdc.36.
+The collector uses an extension at the end of `rg_host` with a separate selection of mask,
+camera proof, surveillance of the projection Streamline, DLSS input, producer's audit and
+log. The previous `mask_arm` incorporates all previously related observations. The ABI of
+building identification remains 2, the API camera has a version of 10, the API mask 6, the
+skinning API 10, the Owner API 1. The upstream database and SDK are fastened as in cvdc.36.
 
-Audyt producenta korzysta z odrębnych metadanych odczytu wejścia. Może
-sprawdzać powiązanie z kamerą i rzeczywistym wejściem DLSS bez dziennika.
-Diagnostyka samego dziennika identyfikuje zasób bez uruchamiania pełnego
-replay. Gdy brakuje potwierdzonego punktu wejściowego producenta, relacja
-zdarzeń do obu punktów odczytu pozostaje nieznana. Tryb RGB korzysta
-z markerów i fence swoich kopii bez uzbrojenia obserwatorów maski i NPC.
+The producer's audit uses separate input reading metadata. It can check the connection to
+the camera and the actual DLSS input without the log. Diagnosis of the log itself identifies
+the resource without starting a full replay. When the producer's input point is missing,
+the event relationship to both reading points remains unknown. RGB mode uses markers and the
+fact of its copies without arming the mask observers and NPC.
 
-JSON40 zapisuje faktycznie wykonane kopie i wybrane wyniki. Odbiór
-w Cyberpunku 2.5 obejmuje działanie menu oraz porównanie wybranych opcji,
-zapisanych plików i etapów odnotowanych w logu dla F8 i F10.
+JSON40 saves the actual copies and selected results. The 2.5 Cyberpunk reception includes menu
+operation and comparison of selected options, saved files and steps recorded in the log for F8
+and F10.
 
-### Próby użytkownika w grze 2.5 — 2026-11-25
+### User Trials in 2.5 game — 2026-11-25
 
-Sprawdzono log kolektora i siedem ukończonych pakietów 0.34.0/JSON40 z hostem
-cvdc.37 z godz. 10:21–10:24. Manifesty odpowiadały zawartości wszystkich
-katalogów. Żaden pakiet nie miał dodatkowego pliku ani brakującego odsyłacza.
+Collector log and seven completed 0.34.0/JSON40 packages with cvdc.37 host were tested from
+10:21-10:24. Manifestes corresponded to the contents of all directories. No package had an
+additional file or missing link.
 
-- Samo RGB po DLSS o 10:23:07 zapisało jeden DDS i manifest. Log wykazał
-  jedną kopię obrazu (`0x4`), bez maski, skinningu i próby wstępnej.
-- Sama maska po DLSS o 10:21:18 i 10:23:18 zapisała maskę i manifest.
-  Odczytano pomocniczą głębię w obu domenach (`0x1A` z maską natywną)
-  bez zapisu jej DDS. Manifesty wykazały 4 i 11 widocznych etykiet.
-- Samo 3D o 10:21:45 i 10:23:28 zapisało wyłącznie manifest z 1467 i 1202
-  dostępnymi pozycjami świata oraz kamerą w statusie `gpu_verified`.
-  Eksport 2D, projekcja keypointów i eksport rigów były wyłączone.
-- Seria F10 z interwałem 5 s zapisała dwa pakiety z wybranymi RGB i głębią
-  po DLSS, adnotacjami 2D oraz surową pozą i rigami. Pakiety zawierały
-  odpowiednio 1212 i 402 dostępne punkty 2D oraz 21 i 17 plików rigów.
-  Brak plików niewybranych masek i obrazów natywnych. Log serii wykazał
-  2 zapisy, 0 pominiętych terminów i 0 błędów.
+- RGB itself after DLSS about 10:23:07 saved one DDS and a manifesto. Log showed one copy of
+  the image (`0x4`), without a mask, skinning and pre-trial attempt.
+- The mask itself after DLSS about 10:21:18 and 10:23:18 has saved the mask and manifesto. The
+  auxiliary depth in both domains (`0x1A` with native mask) has been read without writing it
+  DDS. Manifests have shown 4 and 11 visible labels.
+- 3D alone o 10:21:45 i 10:23:28 recorded only the manifesto from 1467 i 1202 available world
+  positions and camera in status `gpu_verified`2D export, keypoint projection and rig export
+  were excluded.
+- The F10 series with an interval of 5 s saved two packages with selected RGB and depth after
+  DLSS, 2D annotations and raw pose and rigami. The packages included 1212 and 402
+  respectively available 2D points, 21 and 17 files of rigs. No unelected masks and native
+  images. Log series showed 2 records, 0 omitted dates and 0 errors.
 
-Materiał potwierdza dobór plików dla tych zestawów. Nie obejmuje
-samodzielnej diagnostyki surowej pozy, wspólnego eksportu 2D i 3D w jednym
-zrzucie ani osobnego dowodu obsługi klawisza F9. Współrzędnych nie oceniano
-wizualnie względem obrazów.
+The material confirms the selection of files for these sets. It does not include the
+self-diagnosis of raw pose, joint 2D and 3D exports in one drop or separate proof of F9.
+Coordinates were not visually evaluated for images.
 
-### Zbiorczy audyt shaderów maski NPC — 2026-11-25
+### Collective audit of NPC mask shaders — 2026-11-25
 
-Przejrzano 476 manifestów. Szczegółowe raporty masek były dostępne w 469
-starszych zrzutach, w tym 355 z wersji 0.33.1. Siedem zrzutów 0.34.0 nie
-zawierało pełnych pominięć. Próbki obejmują 4873 pominięcia z powodu
-nieaudytowanego shadera (104 pary) i 2778 z powodu geometrii lub topologii
-(48 par). Liczba wpisów obejmuje powtórzenia drawów w wielu klatkach.
+Reviewed. 476 manifests. Detailed mask reports were available in 469 older capturesof which
+355 version 0.33.1Seven. captures 0.34.0 did not contain complete omissions. Samples include
+4873 omissions due to an unaudited shader (104 Pairs) and 2778 due to geometry or topology (48
+pairs). The number of entries includes the repetition of drawings in many frames.
 
-Do kontroli cache przekazano pary z obydwu kategorii z co najmniej jednym
-wpisem spełniającym widoczne w raporcie wymagania PSO. Zastosowano
-dotychczasowe reguły dla stanu głębi, próbkowania i rasteryzacji, bez
-blendingu i operacji logicznych. Dopuszczono stencil wyłączony albo
-z testem ALWAYS. Zapis PSO nie rozstrzyga wszystkich kontroli runtime,
-w tym dodatkowych etapów geometrii, rzeczywistych wiązań i kolejności grafu.
+Couples from both categories were transferred to the cache control with at least one entry
+meeting the requirements of the PSO report. The current rules for depth, sampling and
+rasterization, without blending and logical operations were applied. The stencil was allowed
+to be disabled or with the ALWAYS test. The PSO record does not settle all runtime controls,
+including additional geometry stages, actual bindings and graph order.
 
-Zostało 4565 wpisów i 93 pary. Odnaleziono wszystkie 121 niezerowych
-identyfikatorów w cache o sumach SHA-256 identycznych jak w manifeście hosta.
-Każdy identyfikator miał jeden unikalny kontener, a Windows SDK DXC 10.0.26100.0
-potwierdził jego hash i etap. Sprawdzono użycie zasobów i instrukcji DXIL,
-flagi wczesnej głębi, wyjścia rastrowe oraz obecność discard i operacji wave.
-Robocze kontenery usunięto. Katalog 93 par i przykłady drawów są w lokalnym
-pliku `shader-mask-audit-2026-11-25.csv`. Poniższe zestawienie podaje wynik
-kwalifikacji par.
+It has been 4565 entries and 93 pairs. All 121 non-zero identifiers have been found in caches
+about SHA-256 totals identical to the host manifest. Each identifier had one unique container,
+and Windows SDK DXC 10.0.26100.0 confirmed its hash and stage. The use of DXIL resources and
+instructions, early depth flags, raster outputs and the presence of discard and wave
+operations has been checked. The working containers have been removed. The catalog of 93 pairs
+and examples of drawings are in the local file `shader-mask-audit-2026-11-25.csv`. The
+following summary gives the couple qualification.
 
-| Wynik kwalifikacji | Pary | Pominięcia po filtrze PSO |
+| Result of the qualification | Pairs | Skips after PSO filter |
 | --- | ---: | ---: |
-| Do typowej próby w grze | 74 | 2948 |
-| Osobna próba z operacjami wave | 13 | 899 |
-| Wymuszona wczesna głębia, poza obecną metodą | 4 | 51 |
-| Zerowy identyfikator PS, etap nierozstrzygnięty | 2 | 667 |
+| For a typical game test | 74 | 2948 |
+| A separate attempt with Wave operations | 13 | 899 |
+| Forced early depth, outside the current method | 4 | 51 |
+| FVC zero identifier, pending stage | 2 | 667 |
 
-Z 74 kandydatów 39 nie używa discard, a 35 używa discard. Żaden nie zapisuje
-SV_Depth. Obejmują 1295 z 4873 historycznych wpisów o nieaudytowanym shaderze
-oraz 1653 wpisy o geometrii lub topologii. Są to zgłoszone pominięcia dla
-kandydatów, bez prognozy odzyskania pikseli. Deduplicacja daje 46 nowych
-hashy VS i 25 nowych hashy PS. Ich niezależne dopisanie do obecnych list
-spowodowałoby również dopuszczenie innych kombinacji. Próba powinna
-ograniczyć dopuszczenie do jawnie wybranych par VS/PS. Kontrole runtime
-pozostają wymagane. Pominięcia z powodu blendingu i UAV pozostają poza próbą.
+Z 74 candidates 39 does not use discard, and 35 uses discard. None saves SV_Depth. Includes
+1295 z 4873 historical records of the unaudited shaderek and 1653 entries about geometry or
+topology. These are reported omissions for candidates, without forecasting the recovery of
+pixels. Deduplication gives 46 new VS hashs and 25 new PS hashs. Their independent addition to
+the current list would also allow other combinations. The sample should limit the approval to
+explicitly selected pairs VS/PS. Runtime controls remain required. Skipping due to blending
+and UAV remain out of the test.
 
-Proponowana kolejność odbioru w 2.5:
+Proposed order of receipt in 2.5:
 
-1. Grupa bez discard. Odtworzyć scenę płaszcza z 01:56:46 i scenę z wieloma
-   NPC z okolic 02:11:01. Zacząć od par PS `4dd39bcd…`, `e5c3f550…`
-   i `37efcfbe…` z odpowiadającymi im wierszami katalogu. Porównać RGB
-   i obie maski przy zbliżonym kadrze, z przysłoniętą częścią ubrania.
-2. Grupa discard. Odtworzyć wnętrze z 02:04:21 i sprawdzić wycięcia
-   materiałów, zaczynając od par z PS `200a59d3…` i `7fcd100a…`.
-   Zachować oryginalne wycięcia i sprawdzić brak etykiet na tle.
-3. Osobno zbadać wave, zaczynając od pary `c776e904…` / `c4bb7fcc…`.
-   Odtworzyć scenę przy dwóch kadrach lub poziomach zasłonięcia. Sprawdzić,
-   czy wybór gałęzi przez shader nie zmienia pokrycia w replayu.
+1. Group without discard. Play the coat scene with 01:56:46 and the scene with many NPCs from
+   the area of 02:11:01. Start with PS pairs `4dd39bcd…`, `e5c3f550…` and `37efcfbe…` with the
+   corresponding rows of the catalog. Compare RGB and both masks at a close frame, with the
+   veiled part of the clothes.
+2. Discard group. Recreate the interior with 02:04:21 and check the cutouts of the materials,
+   starting with pairs with PS `200a59d3…` and `7fcd100a…`. Keep the original cutouts and
+   check for no labels on the background.
+3. Separately explore the wave, starting with the pair `c776e904…` / `c4bb7fcc…`. Play the
+   scene at two frames or cover levels. Check whether the branch selection through shader does
+   not change the cover in the replay.
 
-Przy każdej próbie włączyć szczegółową diagnostykę masek, zapisać oba RGB
-i obie maski oraz potwierdzić w danych renderera, że badana para wystąpiła.
-Ocenić odzyskane fragmenty i liczbę pominięć wraz z regresją zasłonięć,
-wycięć i włosów. Brak wpisu pominięcia bez dowodu obecności drawu
-nie jest potwierdzeniem. Zapisane dane nie dowodzą pokrycia wszystkich
-ubrań, wariantów LOD ani profili renderowania. W tym etapie nie zmieniano
-list shaderów, DLL ani instalacji gry.
+Each time you try to enable a detailed diagnosis of masks, save both RGB and both masks and
+confirm in the renderer data that the tested pair has occurred. Assess the recovered fragments
+and number of omissions along with regression of veils, cutouts and hair. No missing entry
+without proof of the presence of a drag is not a confirmation. The saved data does not prove
+cover all clothes, variants of the LOD or rendering profiles. At this stage, the lists of
+shaders, DLL or installation of the game were not changed.
 
-## 0.34.1 / cvdc.38 — audytowane pary GBuffer w masce NPC
+## 0.34.1 / cvdc.38 — Audited pairs GBuffer in NPC mask
 
-Lista rozszerza dopuszczenie o 71 dokładnych par VS/PS z raportu historycznych
-drawów, ponownego audytu DXC obu etapów i powiązania z rekordem
-`CompiledTechnique` GBuffer w cache gry 2.5. Są to 39 par zwykłych i 32
-z `discard`. Trzy pary z audytu zakwalifikowane w cache wyłącznie jako
-depth prepass pozostają poza rozszerzeniem. Osobnej próby wymagają przebiegi
-z operacjami wave, w tym `silverhand_overlay_blendable`. Wykluczono również
-wczesną głębię, efekty uboczne i nierozstrzygnięty etap PS. Źródła i wyniki
-powiązań opisuje katalog odzieży (`reports/clothing-2.5/README.md`).
+The list extends the approval with 71 exact pairs of VS/PS from the historical drawing report,
+the DXC re-audit of both stages and the association with the `CompiledTechnique` GBuffer
+record in the game cache 2.5. These are 39 regular pairs and 32 from `discard`. Three audit
+pairs qualified in the cache only as a krekh prepass remain outside of the extension. Separate
+attempts require running with wave operations, including `silverhand_overlay_blendable`. Also
+excluded early depth, side effects and outstanding PS stage. Sources and association results
+describes the clothing catalog (`reports/clothing-2.5/README.md`).
 
-Host dopasowuje jednocześnie pełne hashe VS i PS z nowej listy. Dotychczasowa
-ścieżka kwalifikacji pozostaje dostępna. Kwalifikacja pary nadal podlega
-kontrolom PSO, grafu, właściciela i wiązań. Oryginalne shadery zachowują
-`discard`. ABI buildu 2, mask API 6, owner API 1, skinning API 10, camera
-API 10 i schemat JSON40 pozostają zgodne. Manifest hosta rejestruje liczbę
-par i sumę znormalizowanej listy. W paczce są jedynie identyfikatory, bez
-bytecode gry ani bazy katalogu.
+The host matches the full VS and PS hash from the new list at the same time. The existing
+qualification path remains available. The qualification of the pair continues to be subject to
+PSO, graph, owner, and bond controls. The original shaders retain `discard`. ABI builder 2,
+mask API 6, Owner API 1, skinning API 10, camera API 10 and JSON40 scheme remain compatible.
+Manifest hosta records the number of pairs and the sum of the standard list. The package
+contains only identifiers, without bytecode game or directory.
 
-Wśród trzech przypadków z badania materiałów dopuszczono `device_diode`
-(świecące oczy Maelstromu) oraz `metal_base_blendable` (Silverhand).
-Próba w grze powinna wykazać obecność konkretnej pary w zapisie drawów,
-zmianę pokrycia obu masek i zachowanie wycięć oraz zasłonięć.
+Among three cases, `device_diode` (Maelstrom's shining eyes) and `metal_base_blendable`
+(Silverhand) were allowed to be tested. The test in the game should show the presence of a
+specific pair in the recording of the drawings, change the cover of both masks and the
+behavior of cutouts and veils.
 
-Weryfikacja offline obejmowała ponowny odczyt 121 shaderów przez DXC, próbę
-kwalifikacji wszystkich 71 par, 4596 prób nieaudytowanych kombinacji oraz
-kontrole dotychczasowej ścieżki, PSO, stencil i blendingu. Kompilacja Release
-przeszła bez zmian flag, a Debug z lokalnym `/Z7` po błędzie MSVC C1902.
-Sprawdzono CRC ZIP-a, obie wersje z eksportów DLL oraz zgodność DLL
-z artefaktami Release. ZIP ma 835637 B, SHA-256
-`b14fd138ecea3fc315efaf344a71f0ad2724b74c04499556f8e8836939fc2f1b`.
-Gry nie uruchamiano.
+Offline verification included re-reading 121 Shaders by DXC, an attempt to qualify all 71
+pairs, 4596 rehearsals of the unaudited combination and controls of the current path, PSO,
+stencil and blending. Release compilation passed unchanged flags, and Debug with local `/Z7`
+After MSVC C1902 error. CRC ZIP tested, both DLL export versions and DLL compatibility with
+the Release artifacts. ZIP has 835637 B, SHA-256
+`b14fd138ecea3fc315efaf344a71f0ad2724b74c04499556f8e8836939fc2f1b`The game wasn't started.
 
-## 0.34.2 / cvdc.39 — osobne grupy renderowania postaci
+## 0.34.2 / cvdc.39 — separate character rendering groups
 
-Połączono 46 lokalnych spisów wiązań PSO z katalogiem skompilowanych technik
-gry 2.5 i historycznymi diagnostykami drawów. Do sprawdzenia wybrano 256
-par nieprzechodzących dotychczasowej kontroli hashy, powiązanych przez nazwę
-materiału lub ścieżkę siatki z włosami, twarzą, wszczepami lub ubraniami.
-Kategorie mogą się pokrywać, a nazwy są wskazówką do audytu. Wiązania PSO
-z census obejmują całą scenę i same nie wskazują właściciela drawu.
+Connected 46 local PSO binding lists with a directory of compiled 2.5 game techniques and
+historical draw diagnostics. To check, 256 pairs of non-existent hash control, linked by the
+material name or grid path with hair, face, javelins or clothes. Categories can overlap and
+the names are an audit guide. PSO census bindings cover the whole scene and do not themselves
+indicate the owner of the draw.
 
-Katalog zawiera 272 różne pary z przebiegów włosów typu solid, w tym
-warianty `hair_blendable`, `hair_hideable`, `hair_proxy`,
-`hair_cyberspace` i `blackwall_blendable_hair`. Przed zmianą 7 par
-przechodziło kontrolę hashy. Wśród dodatkowych par z dowodami użycia
-zidentyfikowano 9 par włosów typu solid. DXC potwierdził hashe i etapy
-wszystkich dziewięciu. Wydanie dodaje trzy pary
-`renderstage_hair_gbuffer_velbuff_solid` z historycznym powiązaniem z
-siatkami oraz z pixel shaderami, dla których już obsługujemy test stencil.
+The catalog includes 272 different pairs of solid hair, including variants `hair_blendable`,
+`hair_hideable`, `hair_proxy`, `hair_cyberspace` and `blackwall_blendable_hair`. Before
+changing the 7, the pair underwent hash control. Among the additional pairs with evidence of
+use, 9 solid hair pairs were identified. DXC confirmed the hash and stages of all nine. The
+release adds three `renderstage_hair_gbuffer_velbuff_solid` pairs with a historical connection
+to the grid and with pixel shaders for which we already operate the stencil test.
 
-| VS | PS | Przykład historycznej siatki |
+| VS | PS | An example of a historical grid |
 | --- | --- | --- |
-| `d0ab3477845a55acdaefeb0930e7fab0` | `476a23ff00ebac8fdb2db7ce1d155e6c` | włosy pod czepkiem lub chustą |
-| `e836b2a7f9908ff45094eaada4549e62` | `476a23ff00ebac8fdb2db7ce1d155e6c` | włosy Henry’ego, futro rękawa kurtki |
-| `e836b2a7f9908ff45094eaada4549e62` | `585859169ff0ed523277312dce1decad` | włosy Henry’ego |
+| `d0ab3477845a55acdaefeb0930e7fab0` | `476a23ff00ebac8fdb2db7ce1d155e6c` | hair under a bonnet or scarf |
+| `e836b2a7f9908ff45094eaada4549e62` | `476a23ff00ebac8fdb2db7ce1d155e6c` | Henry's hair, fur sleeve jacket |
+| `e836b2a7f9908ff45094eaada4549e62` | `585859169ff0ed523277312dce1decad` | Henry’s hair |
 
-Oryginalny PS zachowuje `discard` i wyjście głębi. Test EQUAL używa
-istniejącej ścieżki kopiowania stencil. Host nadal wymaga EQUAL z przodu
-i z tyłu, stencil bez modyfikacji i pozostałych kontroli grafu, wiązań,
-PSO oraz właściciela. Sześć pozostałych par solid ma inny PS. Wśród nich
-są pary z historycznym niestandardowym stencil, w tym `hair_blendable`
-i włosy Placide'a. Potrzebują potwierdzenia stanu i źródła stencil przy
-konkretnym drawu. Wersja nie rozszerza wyjątków stencil o nowe PS.
+The original PS retains `discard` and depth output. EQUAL test uses the existing stencil copy
+path. Host still requires EQUAL at the front and back, stencil without modification and other
+graph, binding, PSO, and owner controls. Six remaining solid pairs have different PS. Among
+them are pairs with historical custom stencil including `hair_blendable` and Platide's hair.
+They need state confirmation and source stencil on a particular draft. The version does not
+extend stencil exceptions by new PS.
 
-| Grupa | Zaobserwowane powiązanie | Ograniczenie maski |
+| Group | The observed link | Mask Restoration |
 | --- | --- | --- |
-| `Hair_Opaque` | solid, akumulacja alpha i blending koloru włosów | Odtwarzane są wybrane pary solid. Akumulacja obejmuje shadery zapisujące do UAV, a blending wymaga osobnego uzgodnienia pokrycia. |
-| `Transparents`, `HologramDepth_and_Distortion` | cienie oczu, szklane osłony twarzy, okulary i części wszczepów | Zapisane przykłady obejmują blending i efekty uboczne UAV. |
-| `PostGBufferOverrides` i przebiegi `post_gbuffer` | naklejki, materiały emisyjne i warianty na wszczepach lub ubraniach | Sam wpis w tej grupie nie dowodzi pokrycia sylwetki. Zaobserwowane warianty obejmują blending oraz zapis wektorów ruchu. |
-| `depth_prepass`, `velocitybuffer` | m.in. kurtka robotnika, rękawice, cybernetyczne przedramię oraz okulary | To wcześniejsze lub pomocnicze przebiegi. Dołączenie ich do maski wymaga oddzielnego dowodu zgodności z końcową geometrią i głębią. |
+| `Hair_Opaque` | solid, accumulation of alpha and blending hair color | Selected solid pairs are played. Accumulation includes savers for UAV, and blending requires separate coverage. |
+| `Transparents`, `HologramDepth_and_Distortion` | eye shadow, glass face shields, glasses and parts of implants | Written examples include blending and UAV side effects. |
+| `PostGBufferOverrides` and `post_gbuffer` | stickers, emission materials and variants on implants or clothing | The entry itself in this group does not prove the coverage of the figure. The observed variants include blending and recording motion vectors. |
+| `depth_prepass`, `velocitybuffer` | Worker's jacket, gloves, cybernetic forearms and glasses, among others | These are earlier or auxiliary runs. Attaching them to the mask requires separate proof of compliance with the end geometry and depth. |
 
-W spisie `graph-003-shaders.txt` z 2 grudnia para `e836b2a7…` /
-`476a23ff…` była widoczna w `Hair_Opaque`. Zrzut z 08:48:25 nie
-zawierał diagnostyki właściciela drawu. Przypisanie tej pary do żółtych
-włosów i poprawa pokrycia czekają na próbę z diagnostyką masek.
-ABI i schemat JSON zachowano.
+In the list of `graph-003-shaders.txt` with 2 December, the `e836b2a7…` / `476a23ff…` pair was
+visible in `Hair_Opaque`. Capture with 08:48:25 did not contain diagnostics of the owner of
+the drawing.
 
-Próba offline sprawdziła dopuszczenie trzech par w stanie stencil EQUAL,
-odrzucenie zapisu stencil, blendingu i krzyżowej kombinacji VS/PS.
-Release zbudował oba DLL w jednym grafie CMake. Zweryfikowano wersje w
-eksportach DLL, CRC ZIP-a i sumy obu grup listy. ZIP ma 835784 B, SHA-256
-`248a930f466720f537a3d444adcea203a890d0f7543cc2a56e3d5de3c54a05aa`.
-Gry nie uruchamiano.
+An offline attempt checked the release of three pairs in the state of stencil EQUAL, rejection
+of stencil, blending and cross combination VS/PS. Release built both DLLs in one CMake graph.
+Versions were verified in DLL exports, CRC ZIP and the sum of both list groups. ZIP has 835784
+B, SHA-256 `248a930f466720f537a3d444adcea203a890d0f7543cc2a56e3d5de3c54a05aa`. The games were
+not started.
 
-## 0.35.0 / cvdc.40 — hurtowy audyt cache i diagnostyka maski
+## 0.35.0 / cvdc.40 — wholesale cache audit and mask diagnostics
 
-Z obu przypiętych cache Cyberpunka 2.5 odczytano spis 21015 kontenerów.
-DXC 10.0.26100.0 zweryfikował wszystkie 4388 unikalnych VS i 3350 PS pod
-względem hasha, etapu, flag, zasobów, wejść i wyjść oraz używanych operacji.
-Pozostałe etapy, w tym 629 CS i 78 bibliotek, są poza zakresem replayu.
-Z tabeli `CompiledTechnique` odczytano 20716 rekordów, w tym 2729 z zerowym
-odwołaniem do PS. Pozostałe wskazały 13017 unikalnych par VS/PS.
+From both attached cache Cyberpunk 2.5, the list of 21015 containers has been read. DXC
+10.0.26100.0 has verified all 4388 unique VS and 3350 PS in terms of hash, stage, flags,
+resources, inputs and outputs and operations used. Other stages, including 629 CS and 78
+libraries, are out of the replay range. `CompiledTechnique` unique pairs have been read from
+the table 20716 records, including 2729 with zero appeal to PS. Others indicated 13017 unique
+VS/PS. pairs.
 
-| Rozstrzygnięcie dla par VS/PS | Liczba |
+| Settlement for VS/PS pairs | Number |
 | --- | ---: |
-| Zakwalifikowane zwykłe przebiegi GBuffer | 3193 |
-| Zakwalifikowane przebiegi włosów solid | 18 |
-| Tylko przebiegi poza zakresem maski | 7504 |
-| Para współdzielona z przebiegiem poza wybraną rodziną | 187 |
-| Zapisy do zasobów lub inne efekty uboczne | 244 |
-| Operacje wave lub quad | 1226 |
-| Operacje poza listą odczytów i obliczeń albo brak zapisu wyjścia | 359 |
-| Niezweryfikowane wyjście głębi PS | 286 |
-
-Wyniki pokazują pierwszą decyzję kwalifikacji. Filtr uwzględnia też
-wczesną głębię, dynamiczne wiązania, nietypowe semantyki i nieznane
-flagi. Automatyczna kwalifikacja wymaga dokładnej pary z GBuffer albo
-solid hair. Zachowuje zwykły `discard`. Dodatkowe przypadki wyjścia głębi
-są ograniczone do dwóch wcześniej audytowanych PS włosów. Nie rozszerzono
-wyjątku stencil EQUAL. Par współdzielonych z innymi rodzinami nie
-kwalifikujemy tą metodą, dopóki sam identyfikator pary nie odróżnia ich
-użycia w przebiegu maski.
-
-Wersja dodaje wszystkie 3211 zakwalifikowanych par do
-`mask_cache_250.inc`. Obejmuje to 3068 nowych względem 0.34.2 i
-wszystkie dziesięć z audytu 5 grudnia (`reports/maski-2026-12-05/raport.md`).
-Dotychczasowe listy i właściwości ich wpisów są zachowane. Dla par
-nowo dopuszczanych host porównuje przed utworzeniem replay PSO zarówno
-hashe DXIL, jak i SHA-256 pełnych kontenerów. Obowiązują dotychczasowe
-kontrole właściciela, zasobów, stanu PSO i grafu. Nowe pary wymagają też
-potwierdzonej listy trójkątów i wyłączonej predykacji. Zachowano budżet
-64 MiB odtwarzanych PSO i bytecode oraz osobny budżet GPU. Zakwalifikowane
-1847 kontenerów mają łącznie 17750182 B. Dystrybuowane są hashe i flagi,
-bez kontenerów gry. Manifest przypina sumy obu list.
-
-**Mask and draw-owner details** w JSON41 udostępnia `replays`, istniejące
-`omissions` oraz `omissions_by_reason`. Udany wpis zawiera ID drawu
-i siatki, etykietę NPC, zakres instancji, hashe VS/PS, kwalifikację
-`cache_pair`, `observed_pair` lub `legacy_stage_lists`, flagi PS
-i informację o kopiowaniu stencil. Wpis potwierdza nagranie drawu
-i merge w zatwierdzonym grafie przechwyconej klatki. Dane pikseli maski
-pozostają wynikiem resolve i nie są przypisywane poszczególnym wpisom.
-Brak powiązania geometrii z właścicielem może wykluczyć ją przed replayem
-i jest obserwowany przez istniejącą diagnostykę właścicieli.
-
-Listy diagnostyczne mieszczą po 4096 zakresów. Liczniki powodów zachowują
-także pominięcia poza limitem listy. Zaznaczamy ucięcie każdej listy.
-Pamięć obu kopii mieści się w budżecie CPU diagnostyki. Mask API7 dodaje
-jedną funkcję na końcu `rg_host`, która kopiuje oba zestawy pod jednym
-lockiem po fence tej klatki. ABI identyfikacji buildu pozostaje 2.
-Oryginalny prefiks API i rozmiar starych struktur masek zachowano.
-
-Weryfikacja offline potwierdziła dopuszczenie rzeczywistej pary z cache,
-odrzucenie zmienionego bytecode, blendingu i dodatkowego etapu geometrii,
-kontrolę klatki i pojemności diagnostyki oraz zapis poprawnego JSON.
-Release zbudował oba DLL w jednym grafie CMake. Zweryfikowano wersje
-eksportów DLL, CRC ZIP-a i sumy obu wygenerowanych list. ZIP ma 960062 B,
-SHA-256 `969471daf2fcddf163073bb8b13507ad8c50b6ddce92a80a38a785ac8a128761`.
-Gry nie uruchamiano.
-
-## 0.36.0 / cvdc.41 — diagnostyka oryginalnego renderowania
-
-Wydanie testowe dodaje `renderer_id_probe` w JSON42 pod opcją **Mask and
-draw-owner details**. Sekcja rejestruje obserwowane wywołania oryginalnego
-renderera głównego widoku przed filtrowaniem przez replay maski, również gdy
-właściciel lub para VS/PS są nieznani. `draw_id` łączy wpisy z dotychczasową
-diagnostyką. Pozycja w grafie pochodzi wyłącznie z jednoznacznego węzła w
-łańcuchu submission typu 1. Brak danych ma wartość `null`.
-
-Formaty zadeklarowane przez PSO mają osobne pola od celów RTV i DSV
-zaobserwowanych przy wiązaniu. Opis PSO wymaga zgodności kontekstu gry
-z obserwowanym stanem listy. Ślad obejmuje deskryptory utworzone i skopiowane
-przez znane metody D3D12, bez poświadczenia cyklu życia stert. ID zasobu
-nadane prywatnym polem obiektu służy wyłącznie do korelacji w sesji.
-Ślad zapisuje metadane. Nie odczytuje pikseli z kandydatów na bufor ID i nie
-modyfikuje renderowanych obrazów. `reed_meshes_session_counts` obserwuje
-dwie siatki w znanych drogach tworzenia proxy. Liczniki dotyczą sesji,
-więc same nie dowodzą obecności siatki w finalnym kadrze.
-
-Ślad ma limit 4096 drawów. `dropped_draws` ujawnia ucięcie, a
-`descriptor_tracking_limited` sygnalizuje ograniczenie rejestru deskryptorów.
-Kopie śladu i danych grafu mieszczą się w 8 MiB. Typy i funkcję dopisano na
-końcu istniejącego API. Wersja rozszerzenia to 1, build ABI 2, mask API 7,
-camera API 10 i skinning API 10. Użycie śladu nie zmienia mechanizmu tworzenia
-masek ani wyboru pozy.
-
-Release i osobna konfiguracja Debug z symbolami w plikach obiektowych przeszły
-kompilację. Próba WARP sprawdziła podpięcie i odpięcie metod urządzenia,
-kopiowanie i ponowne użycie deskryptorów, obie formy wiązania RTV, izolację
-klatki, limit śladu i brakujące powiązania. Sprawdzono składnię JSON i
-eksporty wersji obu DLL. ZIP ma 970048 B i SHA-256
-`46a4885236f03997b43becc1a4ac1491196558d73d69b9a9107f4ed2456f0aba`.
-Próba renderera gry pozostaje do wykonania.
-
-### Próba w grze
-
-1. Zainstaluj paczkę 0.36.0 w Vortexie i sprawdź, czy obydwa DLL pochodzą z niej.
-2. Włącz **Mask and draw-owner details**, **Post-DLSS RGB** i **Post-DLSS
-   NPC mask**. Do próby łączenia maski z pozą włącz też keypointy 2D i 3D.
-3. Wykonaj ręczne zrzuty kierowcy w kurtce, Solomona Reeda w płaszczu i
-   najlepiej dwóch NPC, z których jeden jest częściowo zasłonięty. Domyślny
-   skrót pojedynczego zrzutu to F8.
-4. W `capture.json` sprawdź wersję `0.36.0`, schemat `42` i sekcję
-   `renderer_id_probe` z pasującym `host_frame` oraz polem `recorded_draws`.
-   Jeden dodatkowy zrzut po wyłączeniu **Mask and draw-owner details**
-   pozwoli potwierdzić, że sekcja pojawia się wyłącznie na żądanie.
-
-Próbę zapisu ID w oryginalnym przebiegu GBuffer opisano w sekcji
-[0.36.2](#0362--cvdc43--eksperymentalne-id-w-gbuffer).
-
-## 0.36.1 / cvdc.42 — odczyt tekstury t0 przebiegu włosów
-
-Ślad z wersji 0.36.0 wykazał, że pełnoekranowy przebieg włosów zapisuje
-`R32_UINT` przez przetworzenie pierwszego kanału tekstury `t0`. Wersja 0.36.1
-próbuje odczytać właśnie tę teksturę przy oryginalnym drawie w głównym widoku.
-Próba działa tylko przy włączonym **Mask and draw-owner details**. Wynik stanowi
-materiał do ustalenia znaczenia wartości, a maska nadal pochodzi z replayu.
-
-Host sprawdza oryginalną parę VS/PS z audytu 2.5 i jednoznaczny węzeł
-`CRenderNode_HairFullscreenPass` w grafie submission typu 1. Odczytuje
-`t0` przez aktualny graphics root i ten sam shader-visible heap, weryfikuje
-widok skalarny i znany stan NPSR, a następnie zapisuje bity wartości
-z `Texture2D<float>.Load` do prywatnego `R32_UINT`. Źródło pozostaje w stanie
-gry. Compute przywraca obserwowane wiązania i PSO. Budżet diagnostyki wynosi
-32 MiB i obejmuje prywatną teksturę, kopiowanie do odczytu, znacznik i stertę.
-Zasoby są zwalniane przez retire także po anulowaniu. Pełny dowód wymaga
-fence, potwierdzenia stanu/submission i znacznika dla tej klatki i drawu.
-Druga obserwacja tego samego producenta w klatce unieważnia odczyt.
-
-Pomyślny wynik trafia atomowo do `pre_dlss/hair_fullscreen_t0.dds`, nawet
-jeśli użytkownik nie eksportuje natywnej głębi. `renderer_hair_source`
-w JSON43 zawiera status, przyczynę braku, formaty, `host_frame`, `draw_id`,
-relację tożsamości zasobu z natywną głębią oraz liczbę zgodnych bitowo pikseli
-w porównaniu z jej snapshotem. Natywna głębia w kolektorze jest pobierana
-w późniejszym punkcie. Rozbieżność zawartości sama nie rozstrzyga, czy jest
-to inny zasób. Brak lub niespełniony warunek odczytu zostawia dotychczasowe
-pliki i status diagnostyki `partial`. Rozszerzenie dopisano na końcu
-`rg_host`, bez zmiany ABI buildu, mask API, camera API i skinning API.
-
-Release i Debug zbudowały oba DLL. WARP potwierdził zgodność bitów i wierszy
-odczytu oraz odrzucanie braku fence, niepotwierdzonego submission, złego
-znacznika i niejednoznacznego drawu. Sprawdzono JSON dla dostępnego i
-brakującego pliku oraz zawartość ZIP. ZIP ma 974481 B i SHA-256
-`4accf435431cb4d2bad8281440a39b32242bffe04aac7a270f5df81cb828d782`.
-Gry nie uruchamiano.
-
-### Próba tekstury t0 w grze
-
-W Vortexie włącz wydanie 0.36.1 z REDGraph cvdc.42. W ustawieniach kolektora
-włącz **Mask and draw-owner details**, **Post-DLSS RGB** i **Post-DLSS NPC
-mask**. Zrób ręczny zrzut F8 w normalnej rozgrywce z dobrze widoczną postacią.
-Jeden NPC wystarczy do pierwszego sprawdzenia, czy zasób odpowiada głębi.
-Druga osoba i podobny materiał są potrzebne później, jeśli wartości wykażą
-informację o instancji, którą trzeba sprawdzić w obecności dwóch właścicieli.
-Sprawdź `renderer_hair_source.status` i pole `texture_path` w `capture.json`.
-Dla `unavailable` zachowaj manifest z polem `reason`.
-
-## 0.36.2 / cvdc.43 — eksperymentalne ID w GBuffer
-
-**Experimental renderer ID (native)** domyślnie pozostaje wyłączony.
-Żądanie otwiera okno właścicieli tylko dla potrzebnej klatki głównego
-widoku. Dla zweryfikowanego rysowania indeksowanego, w grupach
-`GBuffer_Solid`, `GBuffer_Discard` i ich wariantach z wektorami ruchu,
-host dopisuje prywatny cel `R32_UINT` do oryginalnego potoku. Kopiuje
-deskryptory RTV i DSV przy ich wiązaniu i używa tych samych kopii przy
-przywracaniu. D3D12 wykonuje oryginalne wywołanie raz. Etykieta trafia do
-VS z osobnego strumienia per instancja, a do PS przez płaską interpolację.
-Oryginalne zasoby, wyjścia i operacje shaderów pozostają wiązane podczas drawu.
-
-Warianty przygotowuje osobny wątek z bytecode dostępnego przy utworzeniu PSO
-gry. Prototyp dopuszcza zweryfikowaną strukturę DXIL i stan potoku,
-w tym prosty `discard`. Warianty z operacjami wave, UAV, wymuszoną wczesną
-głębią albo wyjściem głębi z PS pozostają poza próbą. Dotyczy to części
-materiałów, w tym badanego wariantu kurtki Reyesa z wave. Host przyjmuje
-pasującą parę DXC obok REDGraph lub z zarejestrowanego Windows SDK
-`10.0.26100.0` x64. Paczka zawiera dwa DLL moda wraz z licencjami
-i manifestem. Kompilator i przetworzone shadery gry są dostępne lokalnie.
-
-Pamięć opisów wariantów ma limit 1024 wpisów i 48 MiB. Zasoby jednego
-odczytu mieszczą się w 96 MiB wraz z wyrównaniem, stertami deskryptorów
-i buforem etykiet. Pula deskryptorów obejmuje 512 wiązań na klatkę.
-Gotowe zasoby wracają do użycia po zgodnym markerze i fence. Przy
-anulowaniu host zwalnia je przez `retire`. Brak gotowego wariantu,
-znanego stanu lub miejsca zachowuje oryginalne wykonanie gry i trafia
-do liczników lub statusu próby. Kopię ID porządkuje łańcuch submission
-typu 1. Odczyt weryfikuje osobne markery czyszczenia i kopiowania,
-powiązane z tą samą klatką. Niekompletny odczyt nagranej kopii odrzuca zrzut.
-
-JSON44 dodaje `native_renderer_id` oraz oddzielny plik
-`pre_dlss/npc_renderer_id.dds`. Etykiety dodatnie mapują się do
-sesyjnych ID NPC. Zero oznacza wyczyszczony piksel albo rozpoznanego
-właściciela spoza listy kandydatów. `UINT32_MAX` oznacza brak
-potwierdzonego właściciela w znakowanym przebiegu. Pominięte przebiegi
-mogą pozostawić wcześniejsze etykiety. Zakres całego wyniku jest
-częściowy, także gdy licznik pikseli nieznanych wynosi zero. Klasyczne
-maski i adnotacje pozy dalej używają własnej selekcji widoczności.
-Nowe funkcje dopisano na końcu `rg_host`, zachowując istniejący prefiks.
-
-Weryfikacja poza grą objęła 11 rzeczywistych par ze śladu klatki 13:32:45.
-Siedem par utworzyło warianty PSO w WARP. Cztery odrzucono z powodu
-operacji wave lub wyjścia głębi w trybie sample frequency. Syntetyczny
-test WARP zwrócił 32 oczekiwane etykiety, w tym dla dwóch właścicieli
-w jednym drawie oraz przypadków zasłonięcia, discard i stencil.
-W tym samym teście oryginalne wyjścia koloru i obie płaszczyzny DSV
-były zgodne bitowo z próbą kontrolną. Sprawdzono też odczyt z markerami,
-ponowne użycie zasobów, odrzucenie braku czyszczenia i obsługę pominiętej
-klatki. Obie konfiguracje zbudowały dwa DLL. Sprawdzono zawartość i CRC
-paczki Release. Próba w grze pozostaje otwarta.
-
-### Próba ID w grze
-
-1. W Vortexie włącz aktualną paczkę kolektora i sprawdź, czy oba DLL pochodzą z niej.
-2. Włącz **Experimental renderer ID (native)** i **Native RGB**.
-   Wyłącz klasyczne maski, keypointy oraz pozostałą diagnostykę, aby
-   odizolować nową ścieżkę.
-3. Zrób F8 przy widocznych NPC, najlepiej w ujęciu częściowo zasłoniętym
-   przez otoczenie. Przy `variants_pending` zrób następny zrzut w tej
-   samej scenie po przygotowaniu wariantów.
-4. Zachowaj `capture.json` i cały katalog próbki. Gdy plik ID jest
-   dostępny, porównaj go z natywnym RGB tej klatki. Dla
-   `compiler_unavailable` sprawdź dostępność lokalnego DXC.
-
-## 0.36.3 / cvdc.44 — diagnostyka pominięć ID renderera
-
-Po próbie 0.36.2 (`reports/maski-2026-12-07/proba-0362.md`) opcja
-**Experimental renderer ID (native)** dołącza do JSON45 sekcję
-`native_renderer_id.diagnostics`, także gdy tekstura ID jest niedostępna.
-Host klasyfikuje pominięte rysowania po potwierdzonych zakresach instancji
-oryginalnego wywołania. `background` oznacza rozpoznanego właściciela
-spoza zestawu kandydatów NPC. Przy braku dowodu grupa to `unknown`.
-Rysowanie z różnymi grupami wchodzi do każdej odpowiedniej sumy
-`skipped_by_owner` i dokładnie raz do `skipped_by_owner_mask`.
-Flagi 1, 2 i 4 odpowiadają NPC, tłu i nieznanemu właścicielowi.
-
-`skipped_by_reason` podaje pierwszy warunek, który zatrzymał ścieżkę ID.
-`variants` grupuje pominięcia według tego warunku, maski właścicieli,
-potwierdzonego sesyjnego ID PSO i dostępnych hashy VS/PS. Przygotowanie
-wariantu rozróżnia kolejkę, kompilację i odrzucenie. Liczba instancji
-obejmuje drawy z potwierdzoną liczebnością, a `uncounted_instance_draws`
-ujawnia wywołania pośrednie bez takiej liczby. Ogólny `reason_name`
-nadal jest podsumowaniem całej próby. Do oceny NPC służą osobne
-liczniki w `diagnostics`.
-
-`limits` zapisuje próg, liczbę trafień i rodzaj zdarzenia osobno dla
-liczby i bajtów opisów PSO, kolejki wariantów, kopii deskryptorów, liczby
-instancji w drawie, bufora etykiet, zasobów GPU oraz budżetów szczegółów
-diagnostycznych. Trafienia limitu opisów PSO liczą drawy korzystające
-z odrzuconych wcześniej opisów. Trafienia limitu deskryptorów liczą
-wiązania, przy których zabrakło miejsca. Liczniki dotyczą wybranej
-klatki. Szczegóły mieszczą do 2048 grup wariantów, a `unlisted_draws`
-ujawnia pozostałe pominięcia bez utraty sum według powodu i właściciela.
-
-Odczyt diagnostyki sprawdza klatkę i fence oraz sumę wszystkich pominięć.
-Kopie deskryptorów są ograniczone do bieżącej klatki zadania, także gdy
-worker odczytuje poprzednią. Nowy kontrakt diagnostyki jest sufiksem
-`rg_host` z wersją 1. Kwalifikacja shaderów i format tekstury ID
-pozostają z 0.36.2.
-
-Testy poza grą potwierdziły dokładne sumy dla mieszanych właścicieli,
-osobne przyczyny i limity, zachowanie liczników po ucięciu szczegółów
-oraz odrzucenie niewłaściwej klatki lub fence. Sprawdzono JSON dla
-zapisanego i niedostępnego obrazu ID. Oba DLL zbudowano w Release
-i Debug. ZIP do Vortexa ma 1 011 962 B i SHA-256
-`de12296063ff7035669b4d76d76d72bfc7f13cf5216710cfc040f444a9f789ce`.
-Gry nie uruchamiano.
-
-## 0.36.4 / cvdc.45 — bufor etykiet instancji
-
-W serii z 9 grudnia 2026 r. na grze 2.50 sześć przechwyceń zapisało
-natywne RGB i diagnostykę. W pięciu klatkach wystąpił limit przesyłania
-etykiet, który objął 536 drawów NPC i 197 drawów z rozpoznanym tłem.
-Żadna z sześciu klatek nie zapisała eksperymentalnej tekstury ID.
-
-Poprzednia alokacja obciążała budżet sumą `StartInstanceLocation` i liczby
-instancji w każdym drawie. IA zaczyna czytanie etykiet od indeksu
-`StartInstanceLocation`, więc miejsce przed nim służy wyłącznie do
-wyznaczenia adresu początku widoku. Teraz etykiety są układane od końca
-bufora 1 MiB. Widok slotu 15 zaczyna się o długość prefiksu przed
-etykietami i kończy za ostatnią etykietą tego drawu. Prefiksy mogą się
-pokrywać, a zapisane zakresy etykiet nie nakładają się. Wszystkie widoki
-mieszczą się w części alokacji przed markerami. Oryginalny draw zachowuje
-swoje argumenty i strumienie, w tym indeks startowy.
-
-JSON46 rozszerza `native_renderer_id.diagnostics` o `instance_upload`.
-`label_bytes` mierzy rzeczywisty zapis etykiet, `prefix_bytes_avoided`
-sumuje pominiętą rezerwację w przyjętych drawach, a `max_prefix_bytes`
-obejmuje też próby odrzucone na tym etapie. `oversized_views` liczy
-widoki, które nie zmieściłyby się nawet w pustym buforze. Diagnostyka w
-wersji 2 zachowuje obsługę dotychczasowego rozmiaru struktury w wersji 1.
-Kwalifikacja shaderów, w tym pomijanie nieobsługiwanych operacji wave,
-pozostaje zgodna z dotychczasowym kontraktem.
-
-Test WARP odtworzył przepełnienie na poprzednim kodzie dla dwóch drawów
-po dwie instancje z indeksem startowym 200 000. Po zmianie sprawdzono
-ich etykiety i draw z indeksem zero, zachowanie oryginalnego wejścia
-per-instancja i `SV_InstanceID`, granice widoków, miejsce markerów oraz
-odczyt obu wersji diagnostyki. Do próby w grze wystarczy powtórzyć
-zrzuty przy włączonym **Experimental renderer ID (native)** i
-**Native RGB**. W manifestach sprawdź `tagged_draws`,
-`limits.instance_upload.hits` i nowe pola `instance_upload`.
-
-## 0.36.5 / cvdc.46 — WaveActiveBitOr w GBuffer
-
-W serii 0.36.4 trzy rzeczywiste pary VS/PS odpowiadały za 166
-pominiętych drawów NPC ze statusem `shader_unsupported`. Oba PS
-wykorzystują `WaveActiveBitOr(i32)` do scalania bitowych masek
-warstw materiału w grupie pikseli. Zapis ID dopuszcza klasę z jedną
-taką instrukcją w PS SM 6.0. O zgodności decydują opcode i operand
-OR, deklaracja, flaga wave modułu oraz dotychczasowe warunki PSO.
-Hashe służą diagnostyce i doborowi próbek do testu. Shader wave z
-`discard` i pozostałe operacje wave lub quad są nadal pomijane.
-Dotychczasowe kontrole UAV, wczesnej głębi i układu wyjść pozostają
-w mocy. Rozszerzenie dopisuje wejście etykiety i prywatne wyjście
-`R32_UINT`, zachowując oryginalną instrukcję, sterowanie i zasoby.
-Format maski, schemat JSON46 i interfejs hosta zachowują wersje.
-
-Na NVIDIA GeForce RTX 4070 Ti ze sterownikiem 621.01 porównano
-pięć oryginalnych par VS/PS z cache gry 2.50 z wariantami tworzonymi
-przez kod wydania. Trzy pary z ostatniej sesji mają cztery cele
-GBuffer. Dwie pary z wcześniejszych przechwyceń mają trzy cele.
-Próby A/B/A użyły syntetycznej geometrii, skinningu, tekstur i masek
-warstw. Pięć scenariuszy na parę obejmowało maskę zerową, pojedynczy
-bit, przestrzennie zróżnicowane maski warstw oraz odwrócone trójkąty
-z blokadami głębi i stencil. Przełączenie masek materiału zmieniało
-wyjście kontrolne GBuffer. W 25 porównaniach A/B sprawdzono łącznie
-15 068 160 bajtów. Wszystkie oryginalne cele GBuffer, piksele D32
-i płaszczyzna S8 były identyczne bitowo. Osobno potwierdzono obie
-dodatnie etykiety z tego samego drawu oraz brak etykiet w fragmentach
-odrzuconych przez testy głębi i stencil. Testy kwalifikacji DXIL
-potwierdziły obsługę dotychczasowych przypadków bez wave i odrzucenie
-wariantów z inną operacją wave, drugą redukcją, quad, UAV,
-wczesną głębią lub połączeniem wave i `discard`.
-Odtworzenie pokrycia ubrań w rzeczywistych scenach pozostaje próbą w grze.
-
-## 0.36.6 / cvdc.47 — nieblendowane włosy w natywnym ID
-
-W sześciu zrzutach z 14 grudnia diagnostyka powiązała 124 przebiegi
-włosów z 28 NPC. Klasyczna maska odtwarzała te przebiegi, a ścieżka
-oryginalnego ID pomijała ich węzeł `Hair_Opaque`. W zrzucie blond NPC
-z 10:51:34 na 721 pikselach zachowała się etykieta osoby z tyłu.
-
-Host kwalifikuje teraz jednoznaczne węzły `CRenderNode_RenderElements`
-z grupy `Hair_Opaque` w tym samym zatwierdzonym łańcuchu typu 1.
-Węzeł i gotowy wariant potoku muszą należeć do tej samej klasy.
-Kwalifikacja włosów wymaga czterech wyjść GBuffer, `SV_DepthLessEqual`,
-`SV_Position` z interpolacją noperspective sample, `discard`,
-jednej próbki i D32S8 z testem GREATER_EQUAL oraz stencil EQUAL bez
-zapisu stencil. Wyjście głębi zachowuje własny indeks elementu DXIL,
-a dodatkowy cel ID otrzymuje osobny indeks i wiersz. Oryginalny PSO
-i jego deskryptory wracają po rysowaniu. Zachowujemy dotychczasowe
-kontrole właściciela, zasobów, klatki i limitów. Blending, UAV, wymuszona
-wczesna głębia oraz pełnoekranowe przebiegi włosów są poza kwalifikacją.
-Hashe par służą doborowi próbek testowych. ABI, JSON46 i format ID
-pozostają zgodne z 0.36.5.
-
-Na RTX 4070 Ti uruchomiono pięć zaobserwowanych par VS/PS z cache gry
-2.50 na syntetycznej geometrii i teksturach. W 30 porównaniach A/B/A
-sprawdzono cztery cele GBuffer i obie płaszczyzny DSV. Wszystkie
-20 736 000 bajtów porównanych wyjść były identyczne. Każda para zapisała
-dwie etykiety instancji w pikselach przechodzących testy. Poprzednia
-etykieta pozostała w obszarach odrzuconych przez materiał, głębię lub
-stencil. Próba objęła oba ustawienia zapisu głębi, a warianty z
-blendingiem lub stencil ALWAYS zostały odrzucone. Powtórzono również
-25 porównań GBuffer z 0.36.5 i uzyskano zgodność bitową.
-
-W grze włącz **Experimental renderer ID (native)** i **Native RGB**.
-Zrób F8 przy blond NPC, najlepiej z innym NPC częściowo zasłoniętym
-przez włosy. Jeżeli pierwszy zrzut zgłasza przygotowanie wariantów,
-powtórz F8 w tej samej scenie. Porównaj `pre_dlss/npc_renderer_id.dds`
-z natywnym RGB i zachowaj `capture.json`. Opcjonalnie dołącz klasyczną
-maskę oraz **Mask and draw-owner details** do porównania. Rzeczywiste
-pokrycie włosów w grze pozostaje do sprawdzenia.
-
-## 0.36.7 / cvdc.48 — hair_proxy i ID po DLSS
-
-W serii 0.36.6 pozostało 237 pikseli z etykietą maski klasycznej bez
-dodatniej etykiety ID. Wszystkie dotyczyły postaci z odrzuconym
-przebiegiem `hair_proxy` (PS `6404cbe7…`). Wariant ma cztery
-cele GBuffer, `SV_DepthLessEqual`, `SV_Position` w trybie noperspective
-sample i używa `SV_ClipDistance` z VS. Nie ma `discard`, a oryginalny
-potok ma stencil ALWAYS. Klasa jest rozpoznawana po tych cechach
-i potwierdzonym `Hair_Opaque`. Hashe służą doborowi próbki GPU.
-Nadal wymagamy GREATER_EQUAL, D32S8, jednej próbki, braku blendingu,
-efektów ubocznych UAV, zapisu stencil i wymuszonej wczesnej głębi.
-Kwalifikacja `discard` i stencil EQUAL z 0.36.6 nadal opiera się
-na osobnym warunku. Kombinacja `discard` i ALWAYS pozostaje poza
-zakwalifikowanym zakresem.
-
-Na RTX 4070 Ti wykonano sześć prób A/B/A rzeczywistej pary VS/PS z
-cache 2.50 na syntetycznej geometrii. Obie konfiguracje zapisu głębi
-porównano dla dwóch instancji, aktywnego clip distance oraz blokady
-głębi z różnymi wartościami stencil. Cztery cele GBuffer, D32 i S8
-były zgodne bitowo we wszystkich próbach, łącznie 4 147 200 bajtów.
-Etykieta zmieniała się tylko w pikselach zaakceptowanych przez
-oryginalny potok. Próby potwierdziły też odrzucenie zapisu stencil,
-blendingu i niewłaściwego połączenia `discard` z ALWAYS. Test
-regresji GBuffer z wave przeszedł 25 porównań.
-
-Nowy przełącznik **Experimental renderer ID (Post-DLSS)** kopiuje
-natywną i wyjściową głębię we właściwych etapach tej samej klatki
-i weryfikuje wymiary wyjściowego RGB. Kolektor wykonuje odwzorowanie
-podczas odczytu na workerze, wspólnie z klasyczną maską, jeśli obie są
-potrzebne. Dodatnie etykiety zachowuje przy istniejącej tolerancji
-porównania głębi. Niezgodne piksele i źródłowe `UINT32_MAX` pozostają
-nieznane. JSON47 raportuje liczniki w `post_dlss_renderer_id`.
-Brak źródłowego ID skutkuje jawnym statusem niedostępności obu domen.
-Baza źródłowa REDGraph i ABI hosta pozostają zgodne z 0.36.6.
-Test poza grą sprawdził tryb natywny, samodzielny zapis po DLSS,
-wspólne odwzorowanie z maską klasyczną, odrzuconą głębię i brak
-źródłowych etykiet. Wynik po DLSS jest przestrzennym odwzorowaniem
-etykiet z kontrolą głębi. Walidacja z rzeczywistym RGB DLSS zostaje
-do próby w grze.
-
-## 0.36.8 / cvdc.49 — diagnostyka odrzuconych potoków ID
-
-W serii 0.36.7 potok `hair_proxy` odrzucono 91 razy jako
-`variant_pipeline_unsupported`. Sam kod przyczyny nie wskazywał
-niespełnionego warunku. JSON48 zapisuje w
-`native_renderer_id.diagnostics.variants[].pipeline_rejection` listę
-niespełnionych warunków kwalifikacji. Dołącza oryginalne `read_mask` i
-`write_mask` stencil oraz porównanie i operacje `fail_op`,
-`depth_fail_op` i `pass_op` dla obu ścian. Zapis obejmuje wartości
-D3D12 i ich nazwy, jakość próbkowania oraz liczbę elementów IA.
-Pominięcia przed kwalifikacją PSO, takie jak kompilacja w toku, mają
-`pipeline_rejection: null`.
-
-Worker publikuje wynik kwalifikacji razem ze stanem przygotowania
-wariantu. Diagnostyka wiąże go z potwierdzonym sesyjnym ID PSO i
-obowiązującym powodem pominięcia. Dodatkowe dane wchodzą do istniejącego
-budżetu diagnostyki. Nowa funkcja `renderer_id_diagnostics_v3` jest
-dopisana na końcu `rg_host`. Poprzednia funkcja zachowuje rozmiary
-wierszy i zwraca wersję 1 lub 2 dla dotychczasowych klientów.
-Reguły kwalifikacji PSO i zapisu obrazów odpowiadają 0.36.7.
-
-Próba WARP użyła pary `hair_proxy` z cache gry 2.50 i zadanych stanów
-stencil. Przy włączonym zapisie operacje na obu ścianach wywołały
-osobne przyczyny odrzucenia. Przy zerowej masce zapisu ta sama para
-utworzyła wariant. Test sprawdził asynchroniczne przekazanie
-diagnostyki, zliczanie pominięć, odrzucenie odczytu przed fence,
-zgodność wersji 1 i 2 oraz dane JSON48 dla wersji 3.
-
-Do próby wystarczy włączyć jeden przełącznik **Experimental renderer
-ID** i zrobić F8 w scenie z włosami w tle. Gdy wariant czeka na
-kompilację, powtórz zrzut w tej samej scenie. Dodatkowa diagnostyka
-masek nie jest potrzebna do zapisania wyniku kwalifikacji.
-
-## 0.36.9 / cvdc.50 — hair_proxy z zapisem stencil
-
-W zrzutach z 16 grudnia wersja 0.36.8 odrzuciła 34 rysowania
-`hair_proxy` z zaznaczoną operacją zapisu dla obu ścian. Zapisany
-stan to stencil ALWAYS, maska odczytu `0xE0`, maska zapisu `0xFF`
-i operacje KEEP, KEEP, REPLACE dla obu ścian.
-
-Kolektor dopuszcza tę konfigurację dla `hair_proxy` z `SV_ClipDistance`
-i bez `discard`, przy dotychczasowych warunkach DXIL, PSO i `Hair_Opaque`.
-Kwalifikacja wynika z cech modułów i stanu potoku. Wariant dopina cel
-etykiet do tego samego rysowania i używa oryginalnego DSV, stanu
-stencil i dynamicznego `StencilRef`. Osobna kwalifikacja stencil EQUAL
-zachowuje warunek braku zapisu. Diagnostyka v3, JSON48 i format ID
-pozostają zgodne z 0.36.8.
-
-Na RTX 4070 Ti wykonano 12 porównań A/B/A rzeczywistej pary
-shaderów z cache gry 2.50 na syntetycznej geometrii. Próby objęły
-obie strony trójkąta, dwa tryby zapisu głębi, sześć wartości
-`StencilRef`, klipowanie i obszary zasłonięte przez głębię.
-Cztery cele GBuffer, płaszczyzna D32 i płaszczyzna S8 dały
-identyczne 8 294 400 bajtów. W zaakceptowanych fragmentach stencil
-otrzymał bieżący `StencilRef`, a dodatkowy cel otrzymał właściwą
-etykietę. W odrzuconych fragmentach kontrola potwierdziła zachowanie
-poprzednich wartości. Test odrzucił między innymi inne maski,
-asymetryczne operacje i zapis stencil przy niepowodzeniu testu.
-Pokrycie rzeczywistej sceny wymaga zrzutu z gry.
-
-## 0.36.10 / cvdc.51 — cache wariantów PSO
-
-W serii 0.36.9 29 rysowań `hair_proxy` pominięto, ponieważ 1024 wpisy
-zajęły opisy PSO utworzone wcześniej przez grę. Slot był przydzielany
-przy tworzeniu oryginalnego potoku, jeszcze przed próbą zapisu ID.
-
-Host zachowuje opis PSO i przydziela slot wariantu przy pierwszym
-kwalifikującym się rysowaniu w przechwytywanej klatce. Opisy są
-ograniczone do 48 MiB i współdzielą bytecode tylko przy zgodności
-wszystkich bajtów. Przy pełnym cache 1024 wariantów host odzyskuje
-miejsce po zakończonym odrzuceniu albo usuwa najdawniej żądany gotowy
-wariant z klatki ukończonej przez GPU. Usunięty PSO jest zwalniany
-przez `retire`. Kolejne żądanie może odtworzyć wariant z zachowanego
-opisu. Zadania w kolejce lub kompilacji zachowują swoje sloty.
-
-JSON48 nadal raportuje `pipeline_cache_limit`. Licznik
-`pipeline_entries` dotyczy braku dostępnego slotu wariantu, a
-`pipeline_bytes` dotyczy budżetu opisów PSO i bytecode. Przejściowy
-brak slotu można ponowić w następnej klatce przechwycenia.
-
-Próba WARP zachowała 1500 opisów i zakwalifikowała parę `hair_proxy`
-z cache gry zgłoszoną po przekroczeniu dawnej granicy 1024 opisów.
-Przy symulowanym pełnym cache sprawdzono usuwanie po zakończonym
-fence, ochronę kompilowanych wariantów, ponowną kompilację i próbę
-po przejściowym braku slotu. Test wykonano poza grą.
-
-## 0.36.11 / cvdc.52 — hair_proxy z discard i zapisem stencil
-
-Seria z 0.36.10 ujawniła `hair_proxy` z PS `94fa93f8`, którego pojedynczy
-`discard` uruchamiał regułę EQUAL bez zapisu. Potok gry miał po obu
-stronach ALWAYS oraz KEEP, KEEP, REPLACE, z maskami `0xE0` i `0xFF`.
-
-Reguła ALWAYS/REPLACE dopuszcza teraz zero lub jedną instrukcję
-`discard` pod warunkiem `SV_ClipDistance` w VS, konserwatywnego
-`SV_DepthLessEqual` w PS, dokładnego stanu stencil oraz pozostałych
-kontroli DXIL, PSO i węzła `Hair_Opaque`. Kwalifikacja opiera się na
-kodzie i stanie potoku, bez listy hashy. Zachowujemy oryginalny
-`discard`, DSV i dynamiczny `StencilRef`. Etykiety z natywnego ID
-trafiają do odwzorowania po DLSS z istniejącą kontrolą głębi.
-
-RTX 4070 Ti z warstwą debug D3D12 wykonał 12 prób A/B/A rzeczywistej
-pary `ced4ca9d`/`94fa93f8` z cache 2.50 na syntetycznej geometrii.
-Porównano oba tryby zapisu głębi, obie strony, sześć wartości
-`StencilRef`, clip distance, zasłonięcie i trzy wzorce `discard`
-sterowane źródłową teksturą PS. Cztery cele GBuffer, D32 i S8 były
-bitowo identyczne we wszystkich 8 294 400 porównanych bajtach.
-Test sprawdził oba ID instancji i zachowanie poprzedniego ID, głębi
-i stencil w 40 592 fragmentach odrzuconych przez `discard`.
-Sprawdzono dotychczasowe kwalifikacje EQUAL bez zapisu i ALWAYS/REPLACE
-bez `discard`, a także odrzucenie innych masek, asymetrii i operacji
-zapisu przy niepowodzeniu. Walidacja pokrycia włosów i odwzorowania
-etykiet po DLSS wymaga zrzutu z gry.
-
-## 0.36.12 / cvdc.53 — przygotowanie wariantów ID przed zrzutem
-
-W zrzucie 0.36.11 z 17:42:06 dwa rysowania kart włosów NPC 867
-trafiły do `variant_queued`. Ta sama para shadera pojawiała się później
-w ID. Włączony zapis natywnego ID albo ID po DLSS zgłasza teraz potoki
-już w zwykłej rozgrywce z rzeczywistych, indeksowanych rysowań
-`CRenderNode_RenderElements` głównego widoku. Obserwacja sprawdza
-tożsamość związanego PSO oraz stan bieżącej listy. Nie podmienia PSO
-ani celów gry i nie stanowi dowodu dopuszczenia drawu do zapisu.
-
-Warianty przygotowuje dotychczasowy worker. Stan stencil służy wyłącznie
-priorytetowi włosów. Pełna kwalifikacja nadal sprawdza DXIL i PSO.
-Przygotowanie w tle ograniczamy do 6 zgłoszeń włosów i 2 pozostałych na
-klatkę. Przy co najmniej 16 oczekujących zadaniach nie dodajemy zadań w tle.
-Dla zwykłego GBuffer próg wynosi 8. Bieżące przechwycenie przesuwa swój
-oczekujący wariant przed zadania tła i ma nadal limit 256 zadań. Zadania
-tła korzystają z istniejących budżetów cache i nie wypierają gotowych PSO.
-Ostatnie 128 z 1024 slotów jest dostępne dla zgłoszeń włosów i przechwyceń.
-Po wyłączeniu zapisu ID lub opuszczeniu rozgrywki host przestaje zgłaszać
-potoki w tle. Dotychczas zgłoszone zadania mogą się zakończyć.
-
-Opcjonalny sufiks `renderer_id_prewarm` API hosta ma wersję 1. Dotychczasowe
-prefiksy, diagnostyka v3 i JSON48 pozostają zgodne. Nadal może pojawić się
-`variant_queued` albo `variant_compiling`, gdy nowe PSO pojawi się dopiero
-w klatce zrzutu lub przygotowanie w tle nie zdążyło się zakończyć.
-
-Na RTX 4070 Ti sprawdzono, że worker przygotowuje rzeczywistą parę
-`42fc0fe8`/`58585916` poza przechwyceniem i etap pierwszego zrzutu
-korzysta z gotowego PSO. Próba kolejki sprawdziła limity, rezerwę dla
-włosów, przesunięcie oczekującego wariantu na żądanie zrzutu oraz
-ochronę używanego wariantu przed usunięciem przed fence. Gry nie uruchamiano.
-
-## 0.36.13 / cvdc.54 — śledzenie deskryptorów ID w długiej sesji
-
-W serii 0.36.12 209 z 608 prób miało widocznych NPC w replayu i nie
-zapisało pary ID. Wszystkie 209 miały pominięcia `target_snapshot`.
-Ślad pokazał między innymi poprawny DSV i cztery nieznane RTV. Stary
-rejestr miał limit 32 768 adresów per typ i przechowywał wpisy po
-wygaśnięciu sterty. Flaga `descriptor_tracking_limited` pozostawała
-ustawiona również po błędzie identyfikacji zasobu albo wyjątku.
-
-Host obserwuje `CreateDescriptorHeap` od uzyskania urządzenia w
-`GpuApi::InitDevice`. Dla 2.5 kontroluje odczyt wskaźnika wywołania
-i zgodność wskaźnika z eksportem `D3D12CreateDevice`. Dla proxy
-Streamline używa udokumentowanego `QueryInterface` do interfejsu
-bazowego. Podpięcie przy pierwszym zaobserwowanym PSO pozostaje
-dostępne, a diagnostyka wskazuje przyczynę braku wczesnego podpięcia.
-Jeśli urządzenia mają różne zweryfikowane tablice COM, każde
-wywołanie zostaje przekazane przez własną tablicę. Prywatna kopia
-RTV i DSV korzysta z metody urządzenia wykonującego przechwycenie.
-
-Opis jest przypisany do tożsamości COM urządzenia, typu, zakresu
-i generacji sterty.
-Prywatny obserwator COM oznacza jej wygaśnięcie bez utrzymywania
-referencji do sterty. Host odpina przechwytywanie przy zamknięciu,
-a kod obserwatora pozostaje zmapowany do końca procesu. Zwolniony
-zakres przestaje być znany już przy następnym sprawdzeniu i jest
-sprzątany zbiorczo. Kopia z nieznanego źródła unieważnia stary opis.
-Limit to 32 768 wpisów per typ oraz 4096 stert łącznie. Przy zapełnieniu
-żywymi wpisami nowe, niezaobserwowane deskryptory mają jawny brak
-opisu i licznik odmowy. Dotychczasowe zamrożenie kopii celów przy OM
-pozostaje częścią dowodu.
-
-JSON49 dodaje `native_renderer_id.diagnostics.bindings`. Można
-odróżnić brak obserwacji listy, OM i aktualnej klatki, brak sterty
-lub opisu konkretnego slotu RTV albo DSV, niezgodność formatu,
-rozmiaru, podzasobu lub próbkowania oraz limit kopii wiązań. Przy
-jednym drawie może wystąpić kilka przyczyn. Podsumowania zliczają
-je według maski właścicieli niezależnie od limitu wierszy wariantów.
-`descriptor_tracking` zawiera liczniki sesji zamrożone przy
-uzbrojeniu i przy wywołaniu kopii końcowej. Liczba żywych wpisów
-jest mierzona po czyszczeniu wygasłych stert, a maksimum dotyczy
-wpisów przechowywanych między czyszczeniami. Nowy sufiks hosta
-`renderer_id_binding_diagnostics` ma wersję 1. Stare wywołania
-diagnostyki i format masek pozostają zgodne.
-
-Sprawdzenie poza grą przeszło przez 49 152 różne adresy slotów
-w kolejnych syntetycznych generacjach. Potwierdzono ponowne użycie
-adresu, rzeczywiste zapełnienie budżetu żywymi wpisami i odzyskanie
-miejsca. Na WARP sprawdzono podpięcie i odpięcie metod urządzenia,
-RTV i DSV, oba wywołania kopiowania oraz obserwację wiązań na dwóch
-listach. Kontrola drugiej tablicy COM sprawdziła przekazanie prywatnej
-kopii do jej własnej metody. Próba serializacji potwierdziła liczniki
-według właściciela również przy braku obu plików ID.
-
-W długiej próbie odbiorczej w grze włącz oba wyniki ID, RGB i
-szczegóły masek. Zrób F8 z widocznymi NPC na początku. Następnie
-uruchom F10 i przejdź przez różne dzielnice oraz wnętrza. Po
-dłuższej sesji i ponownym wczytaniu porównaj `live_entries`,
-`heaps_retired`, `entry_limit` i wyniki obu masek. Jeżeli któraś
-para ID nie powstanie, sprawdź `skipped_by_check` i
-`device_dispatch_status` w jej manifeście.
-
-## 0.36.14 — wymagane wybrane maski ID
-
-Mod Settings zapisuje przełącznik `RejectMissingRendererId`. Kolektor
-zamraża jego wartość razem z wyborem wyników przy przyjęciu żądania.
-Jeśli po gotowym odczycie klatki końcowej brakuje wybranej maski ID,
-kolektor kończy próbę przed odczytem statycznych rigów i zapisem plików.
-Log zawiera numer klatki, brakujący wynik, powód statusu ID renderera
-oraz dostępne liczniki pominięć i wiązań dla NPC. Techniczne błędy
-odczytu zachowują własne statusy. REDGraph cvdc.54 i schemat JSON49
-pozostają zgodne z 0.36.13.
-
-## 0.36.15 / cvdc.55 — discard i WaveActiveBitOr w GBuffer
-
-W serii 0.36.14 z 17 grudnia `bfbd4f5d` i `1762cfee` odpowiadały
-za 1394 z 1451 pominiętych rysowań NPC z powodem `shader_unsupported`.
-W zrzucie 11:22:34 ślad wiązał pierwszy PS z kombinezonem NPC 8195,
-a w zrzucie 11:48:22 z kamizelką, koszulą, spodniami i obuwiem NPC 25822.
-
-Host kwalifikuje czterocelowy GBuffer i PS SM 6.0 z pojedynczym
-warunkowym `discard` przed `WaveActiveBitOr(i32)`. Instrukcja
-`discard` musi znajdować się w bloku wejściowym, przed rozgałęzieniem.
-Wariant zachowuje oryginalny przepływ sterowania, redukcję i zapis
-koloru. PSO wymaga pełnej maski próbkowania, jednej próbki, pełnego
-wypełnienia bez conservative raster i biasu, D32S8 z GREATER_EQUAL
-i stencil ALWAYS na obu ścianach. Dozwolone są KEEP przy niepowodzeniu
-oraz symetryczny KEEP albo REPLACE przy powodzeniu. Kwalifikacja
-odrzuca niezweryfikowane układy, inne operacje wave i quad, UAV oraz
-wymuszoną wczesną głębię. ID po DLSS korzysta z istniejącego
-odwzorowania z kontrolą głębi. ABI i JSON49 są zgodne z 0.36.14.
-
-Z kodem wydania na RTX 4070 Ti, sterownik 621.01, wykonano 27 prób
-A/B/A trzech oryginalnych par z cache 2.50
-`c2fbcbe4 / bfbd4f5d`, `561b0b66 / bfbd4f5d` i
-`80dfaee1 / 1762cfee`. Trzy dodatkowe próby użyły pary bez
-`discard` jako kontroli. Wszystkie cztery cele GBuffer, D32 i S8
-były zgodne bitowo we wszystkich 20 736 000 porównanych bajtach.
-Sprawdzono mieszane i całkowite odrzucanie teksturą, zmienną maskę
-warstw, obie strony geometrii, KEEP i REPLACE oraz oba tryby zapisu
-głębi. W 82 191 odrzuconych przez `discard` i 6729 zasłoniętych
-fragmentach zachowała się poprzednia etykieta. Obie instancje
-otrzymały własną etykietę w zaakceptowanych fragmentach.
-Sześć dodatkowych prób regresji na rzeczywistej parze włosów
-`ced4ca9d / 94fa93f8` potwierdziło zgodność kolejnych 4 147 200
-bajtów dla stencil EQUAL bez zapisu i ALWAYS/REPLACE. Kontrole
-ujemne DXIL odrzuciły inną operację wave, drugą redukcję, quad, UAV,
-wczesną głębię i `discard` po redukcji. Pokrycie w scenach gry
-pozostaje do sprawdzenia.
-
-## 0.36.16 / cvdc.56 — pełna poza ciała i odrzucanie całego zrzutu
-
-W zrzucie 0.36.14 z 11:18:22 NPC 1180 miał 71 wpisów w rigu ciała.
-Rzeczywista siatka i runtime binding miały po 18 macierzy. Potwierdzony
-draw zawierał wszystkie 18 nazwanych pozycji z palety, lecz `LeftHand`,
-`RightHand`, `LeftFoot` i `RightFoot` były `null` już w 3D. Dotychczas
-kolektor eksportował tylko wpisy powiązane z macierzami tej siatki.
-
-Skinning API 11 dopisuje nazwany model-space input do `rg_skinning_sample`.
-Host zachowuje prefiks dla starszych klientów. Obserwacja używa już
-istniejących hooków `SourceDispatch` i `UpdateSkinning`. Sprawdza znane
-wywołania żywej pozy `29b2daa` i `2131500` z pliku EXE 2.5. Wejście ma
-spany nazw, rodziców i model-space pod `+0`, `+20h` i `+38h`. Ścieżka
-`4e4b4c` i zasobowe bufory pozy referencyjnej są wyłączone z tej obserwacji.
-Host porównuje przed i po oryginalnym wywołaniu pełne nagłówki i bajty,
-weryfikuje powiązanie z każdą potwierdzoną kością mapowania, wyklucza
-rozpoznane wstawienia pozy referencyjnej i zachowuje tylko żywe punkty
-wejścia. Kopie i ich wersje wchodzą do istniejących budżetów CPU.
-Rozbieżność dodatkowych punktów między wersjami o identycznej palecie
-blokuje rozszerzenie źródłowe. Bezpośredni dowód istniejących macierzy GPU
-pozostaje dostępny. Kolektor sprawdza aktualny, przypięty rig, nazwę i
-rodzica każdej kości oraz korzysta z istniejącego dowodu world właściwego
-drawu. Nakładka cyjanowa nadal rysuje tylko kości sprawdzone w palecie GPU.
-
-JSON50 oznacza źródło per punkt i rozróżnia pełne ciało, techniczne kości
-i dodatkowe rigi. Zapis 2D lub 3D wymaga 66 punktów anatomicznych
-standardowego humanoidalnego rigu dla każdego NPC wykrytego po DLSS.
-Brakujący lub nierozpoznany rig, brak pozy, konflikt albo nieweryfikowalna
-wybrana projekcja kończą próbę przed utworzeniem katalogu tymczasowego.
-Klatki z punktami poza obrazem lub za kamerą zachowują statusy geometryczne.
-Seria F10 zlicza `rejected` i kontynuuje. Log rozróżnia m.in. NPC spoza
-obserwacji wstępnej, brak dowodu palety/world, niejednoznaczność źródła
-i brakujące kości. Pokrycie w grze, w tym postacie wchodzące do kadru
-między klatkami, pozostaje do weryfikacji.
-
-Poza grą sprawdzono sygnatury i cele obu wywołań w lokalnym PE 2.5 oraz
-zgodność 71 nazw profilu z zapisanym rigiem. Próby na kontrolowanych danych
-sprawdziły odczyt punktu spoza palety, zmianę wejścia, rozbieżne pozy,
-pamięć referencyjną i zachowanie prefiksu API. Po stronie zapisu sprawdzono
-brak pojedynczej kości u drugiego NPC, punkt poza kadrem i za kamerą,
-nieprawidłową projekcję, zapis samego 3D, pustą scenę i samo RGB. Próby
-odrzucone nie utworzyły plików ani katalogów tymczasowych.
-
-## 0.36.17 — szersza obserwacja kandydatów skinningu
-
-Odbiór 0.36.16 z 18 grudnia: z 18 prób zapisano 7, a 11 odrzucono
-(61,1%). Wszystkie odrzucenia miały przyczynę `outside_preliminary_observation`.
-Dotyczyły 25 wystąpień NPC z końcowej maski, z których 17 miało pełny
-szkielet w innych zapisanych klatkach tej sesji. Odstęp wynosił 5–6 klatek
-hosta. W 7 zapisanych klatkach wszystkie 235 wystąpień NPC miały po 66
-punktów ciała, w sumie 15 510 punktów. Spośród nich 9808 pochodziło ze
-dopasowanego wejścia skinningu, a 5702 bezpośrednio z palety GPU. Wszystkie
-wymagane projekcje były dostępne, także 86 punktów poza kadrem.
-
-Kolektor przygotowuje obserwację skinningu dla sumy zbiorów kandydatów z
-uzbrojenia wstępnej próby i ponownego odczytu frustum na wątku gry przy
-rejestracji. Oba zbiory korzystają z dotychczasowego filtra potencjalnej
-widoczności, wraz z niepewnymi bounds. Do rejestracji trafiają również
-NPC z zerową liczbą pikseli w masce wstępnej. Przypięte źródła animacji
-kompletujemy przed otwarciem obserwacji hosta. Zbiór surowych rootów grafu
-pozostaje ograniczony do wstępnie widocznych NPC, ponieważ oczekiwanie na
-wszystkie zasłonięte rooty mogłoby blokować uzbrojenie klatki końcowej.
-
-Zakres obserwacji i wynik rejestracji źródeł są zachowane przez rearm.
-JSON51 zapisuje `sample_collection_npc_ids`, `preliminary_visible_npc_ids`,
-`preliminary_frame`, `source_registration_result` oraz liczniki widoczności
-końcowej, nowo widocznych NPC w zakresie i poza zakresem. Log `Skinning
-visibility` podaje te liczniki także dla prób odrzuconych. Statyczne rigi,
-punkty i próbki pozy eksportujemy dla NPC z dodatnim `postPixels`.
-`outside_candidate_observation` oznacza nowo widocznego NPC bez rejestracji
-w rozszerzonym oknie. Braki w obserwowanym zbiorze oraz brak wymaganej
-projekcji nadal odrzucają zrzut przy wybranej adnotacji 2D lub 3D.
-
-Budżety CPU i GPU pozostają po 64 MiB i zachowują odrzucenie przy
-przepełnieniu. Wcześniejsza rejestracja źródeł nie zmienia dowodów
-tej samej klatki, wyboru wersji palety ani atomowej publikacji. Host
-cvdc.56 i jego ABI pozostają zgodne. Po wdrożeniu w grze sprawdzić
-`newly_visible_watched_npcs`, `visible_outside_watch_npcs`, odrzucenia
-pozy oraz ewentualne przekroczenia budżetów. Przy szybkim zwrocie kamery
-NPC spoza zamrożonego zbioru nadal może wymagać pominięcia próby.
-
-Poza grą sprawdzono łączenie zbiorów bez duplikatów, pustą maskę wstępną,
-rearm z innym zbiorem finalnym, końcowy odczyt wyłącznie widocznych ID,
-tryb samego surowego grafu, błąd rejestru, przepełnienie rejestracji źródeł
-i czyszczenie stanu. Próba zapisu potwierdziła pełną pozę nowo widocznego
-NPC z obserwowanego zbioru, pominięcie niepełnej pozy zasłoniętego NPC oraz
-brak jakichkolwiek plików przy niepełnej pozie widocznej postaci, NPC spoza
-zbioru lub niepowodzeniu rejestracji źródeł. JSON i pliki trzech przyjętych
-prób sprawdzono, łącznie z pustą sceną i osobnym zapisem 3D.
-
-## 0.36.18 / cvdc.57 — izolacja dowodów i rejestracji skinningu
-
-Przegląd 0.36.17 ujawnił cztery przypadki wymagające poprawy przed próbą
-w grze. Skinning API 12 dopisuje na końcu `rg_host` cztery metody.
-`skinning_gpu_owned` i `skinning_resolve_owned` wymagają także generacji
-właściciela i epoki obserwacji. Starsze metody zachowują sygnatury i
-odmawiają zwrócenia wieloznacznego wyniku.
-
-`skinning_watch_state` raportuje epokę, stan obserwacji, aktywne kopie
-źródeł oraz błędy i przepełnienia tej epoki. Przed oryginalnym UpdateSkin
-i po nim host osobno dopuszcza odczyt źródła pod kontrolą epoki. Oryginał
-wykonuje się bez blokowania naszym mutexem. Po anulowaniu stare wywołanie
-nie może zapisać próbki ani oznaczyć nowego okna jako przepełnionego.
-Również błędy metadanych append/draw są przypisane do okna właścicieli.
-Kolektor zachowuje uchwyty do ustania kopii, sprawdza ich wygaśnięcie na
-Running update i dopiero wtedy rozpoczyna nowe przygotowanie pozy.
-
-`skinning_sources_partial` zwraca status każdego źródła. Niepoprawny
-komponent lub konflikt jego opisów wyklucza tylko to źródło. Identyczny
-duplikat może współdzielić to samo przypięcie. Globalny błąd lub przekroczenie
-budżetu pozostaje błędem przechwycenia. JSON52 i log zachowują identyfikatory
-odrzuconych źródeł bez adresów pamięci. Zapis i wymóg kompletu 66 kości
-dotyczą nadal tylko NPC widocznych po DLSS.
-
-Limit listy szczegółowej diagnostyki drawów właścicieli obcina wyłącznie
-diagnostykę, a callback nadal zbiera dowody skinningu. Weryfikacja w grze
-obejmuje dłuższą serię, szybką zmianę widoku, anulowanie i ponowne
-uruchomienie nagrywania oraz oba tryby diagnostyki właścicieli.
-
-Próby regresyjne poza grą na rzeczywistych funkcjach hosta i kolektora
-potwierdziły rozdzielenie dwóch generacji właścicieli dla jednego drawu i
-wersji CPU, odmowę wieloznacznej odpowiedzi starszego API, odrzucenie
-próbki ze starej epoki i brak przeniesienia jej błędu do nowego okna.
-Zablokowany oryginał UpdateSkin po wznowieniu nie zużywa budżetu nowej
-obserwacji. Uchwyt pozostaje przypięty podczas aktywnej kopii. Sprawdzono
-też rejestrację źródeł poprawnych, błędnych i powtórzonych, przepełnioną
-listę drawów oraz przyjęcie kompletnej pozy widocznego NPC przy błędzie
-źródła zasłoniętej postaci. Brak choćby jednej wymaganej kości widocznego
-NPC nadal odrzuca zrzut.
-
-### Odbiór nagrania 18.12.2026, 17:16:57–17:19:24
-
-Użytkownik wykonał 49 prób w Cyberpunku 2.5 na 0.36.18, cvdc.57,
-JSON52. Zapisano 35 (71,4%), odrzucono 4 (8,2%), a 10 (20,4%)
-zakończyło się błędem technicznym. W poprzednim nagraniu 0.36.16
-zapisano 7 z 18 i odrzucono 11 z 18 (61,1%), bez błędów technicznych.
-Łączny udział niezapisanych prób spadł z 61,1% do 28,6%. Są to dwie
-różne sesje rozgrywki. Wyniki porównują rzeczywistą skuteczność zapisu.
-
-Wersja 0.36.18 zapisała 74 wystąpienia NPC nowo widocznych względem
-klatki wstępnej dzięki rozszerzonej obserwacji. Wszystkie cztery
-odrzucenia pozy dotyczą 7 wystąpień NPC spoza zbioru kandydatów
-(`outside_candidate_observation`), o 17:17:00, 17:17:15, 17:18:42
-i 17:19:18. Wszystkie 49 rejestracji źródeł i obserwacji zwróciło 0,
-bez odrzuconych źródeł. Pozostałe 10 błędów ma wspólny komunikat
-`skinning snapshot memory budget exceeded; no capture published`
-w fazie `final_capture`. Log nie określa dokładnego miejsca ani
-budżetu, który się przepełnił. Należy rozdzielić diagnostykę budżetu
-CPU hosta, GPU hosta i kopii kolektora. Dla 14 niezapisanych prób
-nie powstały katalogi przechwycenia.
-
-W 35 zapisanych klatkach sprawdzono manifesty i wszystkie pliki DDS.
-Wśród 708 wystąpień widocznych NPC każdy ma komplet 66 kości ciała,
-łącznie 46 728 punktów 3D i projekcji 2D (46 398 w kadrze, 330 poza
-nim). 21 392 punktów pochodzi z palety GPU, 25 336 z dopasowanego
-wejścia skinningu. Wszystkie 3369 eksportowanych próbek mają potwierdzenie
-palety i world drawu oraz właściwą epokę, klatkę i generację właściciela.
-W rejestrze drawów każda próbka odpowiada temu samemu NPC, meshowi
-i generacji właściciela zarówno przy pierwszym draw, jak i draw dowodu
-GPU. W zapisanych klatkach nie wystąpiło powtórzenie starego klucza
-`draw_id`/`append_sequence` dla różnych generacji właściciela.
-Nie wystąpiło obcięcie listy drawów właścicieli ani flaga niepełnej
-obserwacji. Dwanaście niedostępnych kości w komponentach uzupełniających
-pozostaje jawne, poza obowiązkowym profilem 66 kości. Przegląd nakładek
-potwierdza zgodne położenie pozy na sprawdzonych postaciach, także
-pełną pozę kierowców częściowo widocznych przez szybę.
-
-Wszystkie cztery maski (replay i ID, native i po DLSS) są obecne.
-Liczebności etykiet zgadzają się z DDS i JSON. Odwzorowanie native→post
-jest zgodne z regułą point-load dla wszystkich pikseli, przy zerowej
-liczbie odrzuceń przez kontrolę głębi. Nie było błędu sparse mask ani
-truncation diagnostyki ID. Maska ID zachowała 914 957 z 914 965 dodatnich
-pikseli replay po DLSS z tą samą etykietą, bez konfliktów etykiet.
-Dodatkowych pikseli ID było 43 876 po DLSS (14 754 native).
-
-W części przypadków dodatkowe piksele ID prawidłowo uzupełniają
-ubrania. Dla NPC 966 o 17:17:09 replay ma 7526 pikseli, a ID 10 612.
-Katalog gry wiąże pominięty przebieg `a899cba0e323af49591798ae319e21bd`
-/ `d11daf58b2bf656c917253e1de59abfb` z `multilayered`,
-`renderstage_gbuffer_velbuff_regular`, `GarmentMeshSkinned`. Replay
-odrzucał ten przebieg ze względu na etap geometrii lub topologię na
-meshu spodni, koszuli i marynarki. Na obrazie starej maski są ubytki
-ubrania, które metoda ID pokrywa. Podobnie NPC 1053 o 17:17:03 i NPC
-1084 o 17:17:06. U NPC 1710 o 17:17:51 obu maskom brakuje małego
-obszaru w okolicy ciemnych okularów/implantu optycznego. Brak dowodu,
-który konkretny przebieg odpowiada za ten obszar. W ID wśród drawów
-z rozpoznanym właścicielem NPC zarejestrowano 699 pominięć z powodu
-`rtv_count_mismatch`, zero z powodu `shader_unsupported` i zero
-osiągniętych limitów wariantów. Shadery z nierozpoznanym właścicielem
-pozostają ograniczeniem tej oceny.
-
-Nadal występuje przenikanie etykiet ID na nieprzezroczystą karoserię
-pojazdów, np. 17:18:30 (NPC 2594/2597), 17:18:33 (3563/3564)
-i 17:18:48 (3696). Usterka istnieje już w natywnej masce ID. Siedem
-wystąpień etykiet należących do NPC nieobecnych w replay obejmuje
-wyłącznie obszary pojazdów w tym nagraniu. Są to błędne etykiety
-widoczności na karoserii. Podejrzenie dotyczy braku unieważnienia tagu
-oryginalnego GBuffer przez geometrię zasłaniającą. Ustalenie przebiegu
-odpowiedzialnego za konkretny piksel wymaga dalszego audytu. Zapis pozy
-nadal wyznacza replay. Pokrycie ID pozostaje częściowe.
-
-### 0.36.19 / cvdc.58 — kontrola zasłonięcia etykiet ID
-
-Piksele pasażerów pozostawały na karoserii już w natywnej masce ID.
-Dotychczasowy dodatkowy MRT mógł zachować etykietę nawet wtedy, gdy
-późniejszy draw bez wariantu ID nadpisał głębię sceny. Dotychczasowa
-kontrola native→post porównywała głębię sceny z głębią sceny po
-odwzorowaniu. Sama ta zgodność pozostawiała stary tag.
-
-`native_id_shader` rozszerza prywatny MRT do `R32G32_UINT`. Czerwony
-kanał zapisuje etykietę instancji, zielony bity `SV_Position.z` jako
-uint. W DXIL aktualizuje sygnaturę użycia pozycji oraz zależności PSV
-nowych wyjść. Dla klasy z `SV_DepthLessEqual` sprawdza dodatkowo, czy
-oryginalny PS zapisuje bezpośrednio Z pozycji. Kwalifikacja wynika z
-DXIL i potoku. Oryginał zachowuje swoje wyjścia, discard, stencil i DSV.
-Kopia obu kanałów ma wspólny marker, frame i fence. Stary odczyt
-`renderer_id_mask` API1 nadal zwraca same etykiety, zaś dopisany
-`renderer_id_fragments` API2 zwraca pary 32-bitowych wartości.
-
-Kolektor po odczycie porównuje głębię każdego dodatniego tagu z pełną
-natywną głębią geometrii tej samej klatki. Przy różnicy większej niż
-`max(4 ULP(scene_depth), 1e-8)` albo niepoprawnej głębi nadaje etykietę
-niepewną `UINT32_MAX`. 0 nadal oznacza wyczyszczony piksel lub znanego
-właściciela spoza kandydatów. Zamieniona etykieta może dotyczyć geometrii
-zasłaniającej o nieznanym właścicielu. Wynik w JSON53 jest w
-`native_renderer_id.native_depth_validation` (`candidate_pixels`,
-`matched_pixels`, `rejected_pixels`, `nearer_scene_pixels`,
-`farther_scene_pixels`, `invalid_depth_pixels`). Natywny depth staje się
-zależnością każdej opcji ID, a zapis dyskowy wynika z wyboru użytkownika.
-Po DLSS kolektor odwzorowuje już sprawdzoną maskę natywną i wykonuje
-dotychczasową kontrolę głębi. Pliki ID zachowują jeden kanał R32_UINT.
-Przezroczyste powierzchnie i zbieżne głębie mogą pozostawać niejednoznaczne.
-Replay nadal stanowi podstawę zbioru NPC do eksportu szkieletów.
-
-Po dziesięciu przepełnieniach w 49 próbach 0.36.18 zwiększono trzy
-oddzielne budżety z 64 do 256 MiB (CPU hosta, dowody GPU hosta i kopie
-kolektora). Skinning API13 dopisuje limit, zużycie i flagi powodu do
-`rg_skinning_watch_state` z zachowaniem starszego prefiksu. Powody
-przepełnienia hosta są przypisane do epoki. Przy odrzuceniu loguje się
-także pierwszą lokalną przyczynę kolektora. Dodatkowy MRT z odczytem
-ma budżet 192 MiB (wcześniej 96 MiB); przejściowa kopia par po stronie
-kolektora wlicza się do istniejącego budżetu obrazów 512 MiB.
-
-Weryfikacja poza grą na RTX 4070 Ti objęła pięć rzeczywistych par
-VS/PS klas GBuffer i dwie pary włosów (`6404cbe7`, `94fa93f8`),
-po pięć scenariuszy A/B/A z zachowaniem bitowej zgodności GBuffer,
-D32 i S8. We wszystkich siedmiu parach dodatkowy zasłaniający draw
-bez MRT ID zachował 7571 dodatnich pikseli i pozostawił 1176 nieaktualnych
-tagów, które kontrola głębi odrzuciła. Dalsze dwie pary włosów
-`42fc0fe8`/`58585916` oraz `42fc0fe8`/`476a23ff` przeszły tworzenie
-wariantu PSO i po pięć porównań z identycznym GBuffer, D32 i S8.
-W tych dwóch przypadkach oryginalny shader odrzucił wszystkie fragmenty
-przy sztucznych danych testowych, więc test nie potwierdził dodatniego
-pokrycia tych wariantów. Na materiale ostatniego nagrania 66 par GBuffer
-przeszło składanie i walidację DXIL z nowym MRT, a 3 pary bez wyjść
-koloru pozostają poza klasą ID.
-
-Test rzeczywistego odczytu D3D12 (WARP) sprawdził oba formaty API,
-wiersze z paddingiem oraz markery, fence, rozmiar i frame. Test funkcji
-kolektora sprawdził dopasowaną oraz odrzuconą etykietę, bliższą i dalszą
-scenę, niepoprawną głębię i przeniesienie niepewności po DLSS. Test
-hosta sprawdził oddzielne budżety 256 MiB, zgłoszenie przekroczenia,
-zgodność starszego prefiksu i izolację epok.
-
-Próba 0.36.19 w grze obejmuje zrzuty z kierowcami i pasażerami za
-karoserią, częściowo widocznymi przez szyby oraz NPC przed pojazdami.
-Włączyć RGB i obie maski replay oraz ID, a przy dłuższym nagraniu także
-szkielety i diagnostykę odrzuceń. Sprawdzić pokrycie widocznych sylwetek,
-liczniki niezgodności głębi i nowe przyczyny przepełnień w logu.
-Weryfikacja na danych rzeczywistych pozostaje do wykonania przez użytkownika.
-
-### 0.36.20 / cvdc.59 — tożsamość głębi i rozliczanie pamięci skinningu
-
-Przegląd wersji 0.36.19 wykazał pięć obszarów do poprawy. W wykonanej
-zmianie `renderer_id_scene_depth` rejestruje rzeczywisty zasób geometrii
-przy kopii przed SetStreamlineConstants, a `renderer_id_depth_proof`
-porównuje jego identyfikator z identyfikatorami DSV wszystkich udanych
-instrumentowanych drawów. Obejmuje również drawy tła i nieznanych
-właścicieli, które mogą nadpisać etykietę. Identyfikatory są lokalne dla
-sesji i pochodzą z metadanych COM rzeczywistych zasobów. DSV mip0 i
-slice0 odpowiadają subresource0 kopii głębi. Zasób źródła jest przypięty
-do czasu bezpiecznego zwolnienia. Hooki DSV/RTV oraz ich kopii i
-zamrażanie prywatnych deskryptorów korzystają ze wspólnej blokady, dzięki
-której metadane odpowiadają skopiowanym deskryptorom.
-
-Sprawdzamy jednoznaczną pozycję pre i post w tym samym zatwierdzonym
-łańcuchu typu1. Wszystkie węzły ID muszą leżeć w grupach wcześniejszych
-niż pre. Powtórna walidacja wymaga tej samej sygnatury i tych samych
-obiektów grafu. Pre i post w jednej grupie są wiązane dodatkowo przez
-dotychczasową kontrolę listy, wątku, klatki oraz kolejności kopii.
-JSON54 zawiera `native_renderer_id.depth_resource_proof`, rozróżnia
-brak obserwacji, błąd kontekstu lub układu źródła, konflikt zasobów,
-niezgodność DSV i niepotwierdzony odczyt. Przy braku dowodu kolektor
-uznaje obie maski ID za niedostępne. Reguła odrzucania brakujących
-masek nadal wynika z wyboru użytkownika. API ID3 dopisuje dwie funkcje
-do tabeli. Dotychczasowe odczyty API1 i API2 pozostają dostępne.
-
-Rezerwację dowodu palety GPU przeniesiono do `copy_palette`, za kontrolę
-potoku, grafu, zakresu IA, deskryptorów i stanu zasobu. Rozmiary obu
-committed buffers podaje `GetResourceAllocationInfo`, z minimalnym
-wyrównaniem 64 KiB na bufor. Każda rezerwacja ma miejsce w ograniczonej
-tablicy `gpu_assets`. Zwalnianie nie tworzy nowych wpisów dynamicznych.
-Nieudana alokacja oddaje rezerwację po zwolnieniu prywatnych zasobów,
-a nagrana kopia przekazuje ją do wycofania po fence. Oba bufory i pin
-silnikowej instancji zwalniamy z zachowaniem dotychczasowego marginesu
-dwóch klatek. Rozliczenie kończy się po Release wszystkich referencji.
-Nie zwiększano uzgodnionego budżetu 256 MiB.
-
-Zamknięcie okna właścicieli oraz zmiana epoki są synchronizowane z
-rezerwacją CPU i rejestrowaniem błędów. Callback rozpoczęty wcześniej
-może zwolnić swoją rezerwację po zamknięciu, ale nie może dołączyć nowej
-ani oznaczyć zamkniętej lub nowszej epoki błędem. Odczyt GPU rozwiązuje
-wcześniej zamrożone dowody. Kolektor sprawdza stan także po rozwiązaniu
-próbek. Rozliczanie lokalne obejmuje pojemność wektora próbek, kości,
-wejściowej pozy i prób drawu oraz chwilowe kopie przy zmianie wersji.
-
-Skinning API14 dopisuje pamięć oczekującą na Release i liczniki błędów
-tworzenia GPU/readback, mapowania, informacji o alokacji oraz przygotowania
-potoku. Zapisuje pierwszy draw i klatkę błędu wraz z reason i HRESULT.
-Komunikat `Skinning GPU failure` trafia do logu przy końcowym odczycie
-również wtedy, gdy późniejsza próba zapewniła kompletną pozę. JSON54
-`skinning_observation.budget_at_readback` zachowuje te dane przy wybranej
-diagnostyce skinningu. Prefiksy API12 i API13 zachowują dawny rozmiar,
-a API13 zachowuje licznik aktywnych dowodów GPU.
-
-Próby regresyjne poza grą potwierdziły następujące przypadki:
-
-- 40 z 46 zachowanych grafów ma wymagane pre i post oraz prawidłową
-  kolejność instrumentowanych grup. Pozostałe sześć nie ma wstawionego
-  post node. W 35 manifestach 0.36.18 wszystkie 75 874 obserwowane drawy
-  z natywnymi formatami 3/4 celów GBuffer miały jeden DSV wewnątrz klatki.
-- Test funkcji grafu odrzucił zmianę sygnatury lub zbioru drawów, brak
-  i duplikat punktu obserwacji oraz niewłaściwy rank submission.
-- W WARP sprawdzono dwa rzeczywiste DSV, zgodność i konflikt źródeł,
-  odwróconą kolejność obserwacji CPU, nieobecny punkt pre, markery/fence
-  kopii ID oraz stary odczyt etykiet. Test rzeczywistych hooków COM
-  potwierdził blokowanie równoległego nadpisania podczas kopiowania
-  deskryptora i prawidłowy zapis głębi po ponownym użyciu uchwytu gry.
-- Funkcja kwalifikacji palety przy zajętych 256 MiB odrzuciła niepasujące
-  drawy ich własnymi przyczynami, bez zgłoszenia przepełnienia. Dopiero
-  zakwalifikowany draw otrzymał przyczynę limitu GPU. Test rezerwacji i
-  zwalniania sprawdził pełną pulę, utrzymanie obciążenia przed fence i do
-  końca Release oraz odzyskanie miejsca po zakończeniu.
-- Test epoki sprawdził callback wstrzymany przed rezerwacją, zamknięcie,
-  odmowę rezerwacji i brak późniejszego błędu. Potwierdzono aktywny błąd
-  budżetu, izolację nowej epoki, liczniki awarii GPU i stare prefiksy API.
-- Funkcje kolektora sprawdziły zachowanie prawidłowej maski i odmowę
-  zapisu native/post ID przy braku zgodności zasobu lub niespójnej
-  metadanej. Dawna kontrola wartości głębi i niepewnej etykiety zachowana.
-
-Ponowny przegląd ścieżek objął kolejność blokad deskryptorów, tożsamość
-grafu przy ponownej walidacji, rezerwacje i ich zwalnianie, wyścig
-zamknięcia obserwacji, błędy API oraz zgodność rozmiarów prefiksów.
-Próba gry pozostaje do wykonania przez użytkownika. Sprawdzić 0.36.20
-na dłuższym nagraniu z pojazdami i pełnymi opcjami pozy. Weryfikować
-`depth_resource_proof`, `native_depth_validation`, wartości
-`gpu_retiring_bytes` oraz przyczyny odrzucenia. Ograniczenia pokrycia
-pikseli o zbieżnych głębiach i przezroczystości oraz widoczności pozy
-wyłącznie z replayu pozostają osobnymi zagadnieniami.
-
-### Odbiór 0.36.20 — nagranie 2026-12-19
-
-W 146 próbach zapisano 107 zrzutów, 39 odrzucono, a 0 zakończyło się
-błędem technicznym. W poprzednim nagraniu 0.36.18 zapisano 35 z 49 prób,
-4 odrzucono przez kontrolę adnotacji i 10 zakończyło się przepełnieniem
-budżetu skinningu. W 0.36.20 wszystkie zapisane klatki miały zgodne
-identyfikatory DSV oraz kompletne wymagane szkielety. Maksima budżetu
-skinningu wynosiły 153,70 MiB CPU i 78,12 MiB GPU z limitu 256 MiB.
-27 prób odrzucono z powodu niepotwierdzonego Evaluate dla projekcji 2D,
-8 z powodu braku maski ID, pozostałe 4 z powodu dostępności szkieletów.
-97 pominiętych terminów interwału stanowi oddzielny licznik.
-
-Ujęcie 01:05:41 z pojazdem miało 9508 pikseli natywnych i 28391 po DLSS
-identycznych między replayem oraz ID, bez przenikania na karoserię.
-Kontrola głębi usunęła 18 niezgodnych tagów. Materiał z samochodami był
-ograniczony. W 95 z 107 klatek wystąpiły odrzucenia pikseli przez nową
-kontrolę głębi natywnej. Łącznie odrzucono 385958 dodatnich tagów,
-193637 z bliższą i 192321 z dalszą głębią sceny. W klatce 00:54:50
-wyraźne ubytki widocznych ubrań tworzyły regularną siatkę. 95,2% pionowych
-i 93,1% poziomych granic ubytków wewnątrz sylwetki było wyrównanych do
-wielokrotności 16 pikseli natywnych. W tej klatce maska ID utraciła 77,4%
-pokrycia replayu. Wszystkie dodatnie etykiety, które dotarły do etapu
-native→post, przeszły kontrolę głębi po DLSS. W tym nagraniu nie zapisano
-surowej głębi fragmentu ani obrazu native depth, dlatego nie można
-ponownie obliczyć dokładnej różnicy dla pojedynczego odrzuconego piksela.
-
-Porównanie masek 0.36.20 (`reports/maski-2026-12-19/porownanie-0.36.20.jpg`)
-
-### 0.36.21 / cvdc.60 — głębia przy VRS i logiczna tożsamość tokenów DLSS
-
-Na lokalnej RTX 4070 Ti potwierdzono VRS tier2 z rozmiarem płytki 16×16.
-Próba GPU wykazała, że PS wykonany w trybie 2×2 może zapisać ten sam
-`SV_Position.z` dla czterech pikseli, mimo że ich rzeczywista głębia DSV
-jest różna. Wynik odpowiada również symetrycznym błędom bliżej/dalej i
-siatce 16×16 z nagrania. Szczegółowego stanu VRS gry w tamtych klatkach
-nie zapisano. [Dokumentacja VRS Direct3D 12](https://learn.microsoft.com/en-us/windows/win32/direct3d12/vrs)
-
-Nie zmieniamy wariantu oryginalnego PS ani trybu cieniowania gry.
-Kolektor zachowuje dodatni tag ID przy zgodnej głębi fragmentu i sceny
-według dotychczasowej tolerancji. Przy rozbieżności ważnych wartości
-dopuszcza go tylko wtedy, gdy natywny replay po zatwierdzonym GPU resolve
-przypisuje ten sam piksel dokładnie tej samej osobie. Jest to niezależna
-kontrola rzeczywistej głębi geometrii oraz właściciela. Nie przenosimy
-dodatnich etykiet z replayu do brakujących pikseli ID. Niepoprawna głębia,
-brak potwierdzenia, inna etykieta lub niejednoznaczność w replayu nadal
-oznaczają nieznanego właściciela dodatniego tagu. Nie zmieniano tolerancji
-ani warunków odrzucania przepełnionej puli sparse. Włączona dowolna opcja
-ID powoduje wykonanie natywnego replayu, nawet bez wybrania jego pliku.
-Nie uruchamia to zbierania pozy ani post replay, jeżeli nie są potrzebne.
-JSON55 odróżnia zgodność bezpośrednią, zgodność potwierdzoną przez replay
-i pozostałe odrzucone piksele; efekt przechodzi istniejącą kontrolę po DLSS.
-
-W 2.5 SetConstants i EvaluateFeature niezależnie pobierają FrameToken
-przez publiczną funkcję `slGetNewFrameToken` z jawnym numerem klatki.
-Callsite 7eec97 (return 7eec9d) otrzymuje indeks z argumentu funkcji
-Set, przekazanego z pola renderowanego kontekstu +1a0. Callsite 228f6a5
-(return 228f6ab) pobiera ten sam typ indeksu z +1a0 kontekstu Evaluate.
-W zainstalowanym sl.interposer.dll (SHA-256 w UPSTREAM.json) eksport
-BA10 przekazuje argumenty do BA30. Implementacja porównuje jawny indeks
-z ostatnim obiektem puli i obraca sześć slotów, jeśli indeks się różni.
-Zatem ponowne żądanie tego samego indeksu po innym wywołaniu może zwrócić
-inny adres, mimo tożsamości klatki. Sam adres może także zostać ponownie
-użyty dla innego indeksu. Dawne logi miały jeden wspólny powód odrzucenia
-Evaluate; nie dowodzą, że każde z 27 odrzuceń wynikało z rotacji tokenu.
-[Publiczny kontrakt śledzenia klatek Streamline](https://github.com/NVIDIA-RTX/Streamline/blob/main/docs/ProgrammingGuide.md#210-frame-tracking)
-
-Camera API11 obserwuje również publiczny eksport fabryki, z symetrycznym
-odpięciem. Kopiuje wyłącznie jawny numer i zwrócony klucz tożsamości,
-bez odczytu prywatnego układu FrameToken i bez wywoływania jego metod.
-Receipts są związane z rzeczywistym callsite, klatką, widokiem, oknem
-obserwacji i zwróconym obiektem. Zarejestrowane obiekty mają ograniczony
-rejestr generacji. Nakładające się fabryki z różnymi obiektami mogą być
-niezależne; konflikt indeksów tego samego slotu, utrata jego tożsamości,
-nieczytelne dane, przepełnienie albo nieukończona fabryka podczas końcowej
-kontroli unieważniają dowód. Dopiero dwa niezależnie potwierdzone numery
-muszą się zgadzać. Nadal wymagamy jednego skutecznego Evaluate, zgodnego
-viewportu, listy, tożsamości/extentów zasobów i wszystkich kontroli GPU,
-macierzy, pozycji, osi i jittera. Prefiks `rg_camera_streamline` API10
-zachowuje dotychczasowe 336 bajtów; kopia uwzględnia pojemność klienta.
-
-Set i Tag rozpoczynają i kończą własną obserwację bez mutexa podczas
-oryginału. Równoległe modyfikacje tych samych pól lub zmiana obserwacji
-podczas Evaluate blokują certyfikat. Globalne liczniki obejmują również
-wywołania rozpoczęte przed uzbrojeniem lub anulowaniem; stare ukończenia
-nie nadpisują danych nowszej epoki. Nieobserwowany Tag może unieważnić
-zapis poprzednich globalnych tagów wybranego viewportu, a nieobserwowany
-Set powiązanie indeksu; wyjątek wymaga stabilnego, niezależnie ustalonego
-innego viewportu lub indeksu. Kolejny Set po Evaluate unieważnia dowód
-już przy rozpoczęciu wywołania i zachowuje wcześniejszy wynik diagnostyczny.
-JSON55 i log odrzuceń 2D rozdzielają brak fabryki, powtórne użycie slotu,
-niezgodność numeru, viewportu lub listy, wynik oryginału, liczbę Evaluate
-i zmiany stałych/tagów. Wskaźniki pozostają wyłącznie wewnętrzne.
-
-Weryfikacja poza grą na RTX 4070 Ti porównała syntetyczny cel koloru
-i D32 bitowo w próbach A/B z oryginalnym PS i dodatkowym celem ID.
-Późniejszy draw bez etykiety zasłaniał 3640 pikseli. Produkcyjne funkcje
-kolektora zachowały wszystkie 24008 widocznych pikseli w trybach 1×1,
-2×2 i z obrazem VRS o szachownicy płytek 16×16, odrzucając wszystkie
-3640 pikseli zasłoniętych. Bezpośrednia kontrola odrzucała wszystkie
-widoczne piksele w 2×2 i 12008 w szachownicy; potwierdził je replay.
-Sprawdzono także inną/pustą etykietę replay, niepoprawną głębię,
-odrzucanie niezgodnej głębi po DLSS oraz plan pracy dla opcji ID i RGB.
-
-Próba kodu obserwatora z modelowaną rotacyjną fabryką i wywołaniami
-Set/Tag/Evaluate objęła różne adresy tego samego indeksu, inny indeks,
-recykling slotu przed i podczas wywołania, brak potwierdzenia fabryki,
-duplikaty, zmianę danych, błędny wynik, viewport i listę, nakładające się
-modyfikacje, późne ukończenie po ponownym uzbrojeniu i wcześniejszy prefiks
-API. Nie uruchamiano Streamline w grze. Następny odbiór powinien sprawdzić
-`replay_confirmed_pixels` w scenach z widocznymi ubraniami oraz pojazdami,
-a w logu dokładne powody ewentualnych odrzuceń projekcji i zapis obu masek.
-
-### 0.36.22 / cvdc.61 — rejestr RTV/DSV i statyczne wyposażenie NPC
-
-Ostatnie nagranie 0.36.21 (20 grudnia, 14:39:47–14:49:03) obejmowało
-104 próby, 60 zapisów i 44 odrzucenia. 34 odrzucenia dotyczyły braku
-wyników ID, w tym 30 `no_tagged_draw`. W długiej sesji rejestr RTV zatrzymał
-się na 32768 wpisach przy pięciu nadal żywych stertach. Licznik `entry_limit`
-wzrósł do 98290. DSV miały około 1025 wpisów. Diagnostyka wiązań pokazała
-brak opisu RTV w przebiegach NPC, mimo że właściciele byli obserwowani.
-Nie wystąpiły odrzucenia techniczne ani odrzucenia projekcji 2D.
-
-Rejestr opiera się teraz na rzeczywistym zakresie slotów każdej sterty
-RTV/DSV, indeksując wpis bez alokacji podczas kolejnych kopii. Pojemność
-wynosi 1 048 576 slotów na typ i 4096 stert łącznie. Górna granica tablic
-opisu i rewizji to 72 MiB na typ. DSV mają dodatkową tablicę jawnych
-opisów do 40 MiB. Dochodzą niewielkie znaczniki życia i mapa zakresów.
-Zasoby oraz sterty otrzymują własny obserwator COM przez private data,
-utrzymujący wyłącznie współdzieloną flagę życia. Kopiowane deskryptory
-zachowują znacznik zasobu. Odczyt i kopia nie wykorzystują wygasłych
-wpisów, a snapshot statystyk sprząta opisy zwolnionych zasobów. Zwolniona
-sterta oddaje całą zarezerwowaną pojemność. Ponowne użycie uchwytu otrzymuje
-nową rewizję. Brak obserwacji, błąd private data i przekroczenie limitu
-pozostają jawne. JSON56 i binding diagnostic API2 zachowują rozmiar
-dotychczasowej struktury, dodając liczbę `allocated_slots` w dawnym polu
-rezerwowym. `entry_limit` liczy teraz odmowy przyjęcia sterty z powodu
-limitu slotów. `live_entries` w snapshotach uwzględnia zwolnienia zasobów.
-
-Dotychczasowy oddzielny rejestr DSV dla stencil i audytu ModifyDepth został
-zastąpiony tym samym rejestrem opisu, urządzenia, sterty i życia zasobu.
-Wiązania OM, Clear i BeginRenderPass obserwujemy razem z oryginalną
-operacją pod blokadą zapisu deskryptorów. DSV zachowuje opis zamrożony
-przy wiązaniu, nawet gdy CPU później nadpisze slot. Jawny opis i żywy
-zasób są wymagane dla stencil/ModifyDepth. Przed prywatnym replay
-bez zamrożonych w aktualnej klatce uchwytów ID porównujemy rewizje
-wszystkich oryginalnych deskryptorów i trzymamy blokadę aż do restore.
-Brak tej informacji blokuje replay, ponieważ przywrócenie zmienionego
-uchwytu CPU mogłoby zmienić rzeczywiste cele gry. Zachowujemy istniejące
-warunki stanów zasobów, grafu i GPU.
-
-W kilku klatkach NPC 7715 miał kompletną sylwetkę z wyjątkiem słuchawek.
-Zidentyfikowane materiały i siatki wyglądu `mechanic_05` odpowiadają
-`citizen__aldecaldos_ma.app`. Zawarty w nim zwykły `entMeshComponent`
-`h1_019_ma_hat__headphones0680` używa siatki `fde3cf9861d1604e`, której
-nie było w mapie właścicieli. Dotychczasowy warunek `st.skinned` w
-konstruktorze mesh proxy pomijał wszystkie takie komponenty.
-
-Statyczny właściciel korzysta z istniejących hooków SetupRenderProxy,
-konstruktora i destruktora proxy. W lokalnym PE 2.5 ustalono jeden
-bezpośredni callsite statycznego SetupRenderProxy (715323), w
-`entMeshComponent::CreateRenderingProxy` 7152c8, poprzedzający
-CreateProxy 715379. W tym callerze RDI przechowuje komponent, a init jest
-w RSP+40h. Przy konstruktorze pasywnie odzyskujemy rzeczywisty caller
-71537e przez RtlVirtualUnwind i wymagamy identycznego komponentu, init
-i wątku ze setup. Nie dodano detouru funkcji CreateRenderingProxy.
-Weryfikacja PE, prologu i callsite jest warunkiem gotowości owner API2.
-Generacja proxy jest niezależna od limitu subskrypcji (4096).
-Przy odczycie mapy i walidacji generacji ponownie sprawdzamy aktualnego
-właściciela komponentu. Etykieta zależy od rzeczywistej encji NPC, nie
-od nazwy siatki lub shadera. Statyczny komponent jest wyłączony z dowodów
-world/palety skinningu. Wspólny resolver etykiet obsługuje obie maski ID
-i replay. Log zakończenia sesji podaje liczbę rejestracji statycznych
-i odrzuconych zakresów konstrukcji dla encji. Odbiór w grze pozostaje
-konieczny, w tym przypadki wyposażenia na osobnych encjach lub innych
-ścieżkach proxy, które wymagają własnego dowodu właściciela.
-
-Weryfikacja poza grą: na D3D12 WARP zarejestrowano 163840 faktycznych
-slotów RTV ze znanym zasobem, w trzech stertach, po czym wymieniono
-opis i zwolniono źródło. Wszystkie jego kopie stały się niedostępne,
-a nowy zasób zachował własną tożsamość. Zwolnienie stert odzyskało
-pojemność. Sprawdzono odmowę ponad budżetem i następnie przyjęcie sterty
-1 048 576 slotów po zwolnieniu pozostałych stert, łącznie z zapisem
-ostatniego slotu. Sprawdzono rzeczywiste zakładanie/odpinanie hooków urządzenia,
-wywoływanie oryginalnego CreateDescriptorHeap, CreateRTV/CreateDSV,
-CopyDescriptors i CopyDescriptorsSimple, zachowanie slotu CreateSampler,
-rewizje i zmianę widoku przy żywej poprzedniej obserwacji, wygaszenie
-DSV i odrzucenie przywrócenia uchwytów z innej klatki. Statyczne bajty
-PE 2.5 odpowiadały nowym kontrolom. Osobny test Windows x64 z funkcją
-assemblerową i realnym unwind potwierdził odzyskanie właściwej ramki
-oraz odrzucenie niezgodnego komponentu, init, wątku, braku setup i callera.
-Test mapy właścicieli objął zmianę właściciela, potwierdzone przejście do
-skinningu, zakończenie życia proxy i ponowne użycie adresu z nową generacją.
-Przeprowadzono dwa przeglądy kodu, w tym ścieżek wiązania i właściciela.
-Gry nie uruchamiano. Kolejna próba powinna zestawić `allocated_slots`,
-`entry_limit`, `npc_skip_target_snapshot` i pokrycie obu masek podczas
-dłuższego nagrania z widocznym statycznym wyposażeniem.
-
-#### Odbiór nagrania 0.36.22 w grze (20 grudnia, 16:11–16:18)
-
-110 prób przyniosło 102 zapisy i 8 odrzuceń. Rejestr zarezerwował do
-67590 slotów RTV i 1540 DSV. Aktywne wpisy w snapshotach nie przekroczyły
-1025 RTV i 54 DSV, a 219 stert DSV zwróciło pojemność. Wszystkie liczniki
-ograniczeń/błędów rejestru oraz pominięcia `target_snapshot`, RTV/DSV
-`unobserved` i `heap_unknown` wynosiły zero w zapisanych klatkach.
-Nie powtórzyło się `no_tagged_draw`. Sześć odrzuceń ID miało powód
-`variant_unsupported`, w tym pięć z zerem widocznych NPC w próbie
-wstępnej. Dwie pozostałe próby odrzucono z powodu niepełnej pozy.
-
-Właściciele instancji obejmowali 19 siatek statycznych z katalogu
-`entMeshComponent`, w tym 15 akcesoriów głowy. Siatkę poprzednio
-pomijanych słuchawek `fde3cf9861d1604e` zaobserwowano w ośmiu klatkach
-u dwóch NPC. W pięciu widocznych przypadkach nagrano replay tego
-komponentu i ID pokrywało dokładnie piksele replay właściciela zarówno
-natywnie, jak i po DLSS. Powiększenia potwierdzają oznaczenie słuchawek
-w kilku czytelnych ujęciach. Okulary nadal mają pewne lokalne braki,
-w szczególności w replay materiałów nieobjętych dotychczasową kwalifikacją.
-
-Zachowano wszystkie 1569 wystąpień dodatnich etykiet z replay w obu
-maskach ID i nie stwierdzono konfliktów dodatnich etykiet. Wspólny obszar
-to 99,77% dodatnich pikseli replay w obu domenach. W czterech klatkach
-widoczne są punktowe ubytki ubrań, częściowo obecne w natywnym RGB.
-Piksele różnicy mają ID zero, a kontrola głębi odrzuciła zbyt mało
-pikseli, aby je wyjaśnić. Źródło nie jest jeszcze rozstrzygnięte. Osobno
-w 16:14:09 brakujące piksele twarzy NPC 2033 mają status unknown,
-a jego siatka głowy `h0_131_ma_l__middle.mesh` odpowiadała jedynemu
-NPC draw `variant_queued` tej klatki. Odbiór nie oznacza pełnej
-kwalifikacji materiału do datasetu.
-
-Raport i porównania 0.36.22 (`reports/maski-2026-12-20-03622/raport.md`)
-
-### 0.36.23 / cvdc.62 — przygotowanie PSO, oprawki i diagnostyka pokrycia
-
-Analiza nagrania 0.36.22 identyfikuje osobno wygaszanie LOD w czterech
-ubytkach ubrań, odrzucanie nieblendowanej klasy wave-only w replay oraz
-oczekujący wariant twarzy NPC 2033. Wewnątrz maski replay 11 086 z 11 091
-brakujących pikseli odpowiadało ciemnym punktom RGB native. Wzór miał
-okres 64 px, zgodny z operacją discard w DXIL GBuffer i depth prepass.
-Wszystkie cztery NPC przeszły z proxy na szczegółowe siatki. Zapisane
-wartości nie rozstrzygają indywidualnie, czy zerowy tag pochodzi z clear
-czy z drawu tła. Analiza przyczyn (`reports/maski-2026-12-20-03622/przyczyny-ubytkow.md`)
-
-Przy rejestracji PSO host przyjmuje kwalifikujący się układ
-INSTANCE_SKINNING_DATA jako wskazówkę priorytetu przygotowania. Wcześniejsze
-źródła trafiają do kolejki słabych referencji ograniczonej do 32768 wpisów.
-Na klatkę obsługujemy maksymalnie osiem wstępnych zleceń klasy postaci,
-sześć hair i dwa zwykłego GBuffer. Limity kolejki wynoszą odpowiednio
-12, 16 i 8, a cache 960, 1024 i 896 wpisów. Zlecenia z przechwycenia
-mają pierwszeństwo. Wstępne zlecenie postaci/hair może zastąpić gotowy
-zimny wariant po 240 klatkach bez obserwowanego użycia/zlecenia, wyłącznie
-po dotychczasowej kontroli ukończonego fence. Zwykła spekulacja GBuffer
-nie opróżnia gotowych pozycji. Worker nadal wykonuje pełną kwalifikację
-PSO i DXIL. Rejestr przygotowania obejmuje pierwszy i ostatni stan w
-stage, czas zlecenia/kompilacji, histogram wyników prewarm, promocje,
-ewikcje, rzeczywiste przygotowane i instrumentowane drawy. Pojemność
-diagnostyki jest ograniczona do 2048 PSO i dotychczasowego budżetu CPU.
-Nieobserwowany stan nie jest dowodem błędu kompilacji. Przy oczekującym
-drawie kandydata NPC kolektor może ponowić klatkę dwukrotnie, bez blokowania
-renderera, w pierwotnym limicie pięciu sekund. Jeżeli zbieramy pozę, całe
-przechwycenie zaczyna ponownie próbę wstępną z nową obserwacją po
-bezpiecznym zwolnieniu poprzedniej. JSON57 zachowuje numery ponawianych
-klatek, a istniejąca reguła odrzucenia niekompletnej pozy nadal obowiązuje.
-
-Replay rozszerza się o kwalifikację `opaque_wave_class` (mask API8).
-Materiał `multilayered` o PS `d11daf58…` i VS `33f2a6f8…` był wcześniej
-pomijany z powodu zerowej kwalifikacji, zwracającej mylący reason geometry.
-Teraz worker współdzieli analizę DXIL z ID. Wymagamy VS z clip distance,
-PS z pojedynczym WaveActiveBitOr, bez discard, SV_Depth/SV_Coverage, UAV,
-early depth i nieznanych flag. Pełny PSO ma cztery oczekiwane cele GBuffer,
-D32S8, pojedynczą próbkę, brak blend i logic op, GREATER_EQUAL, stencil
-ALWAYS lub wyłączony, właściwy układ INSTANCE_TRANSFORM. W replay
-zapis do prywatnego DSV jest włączony niezależnie od źródłowego DepthWriteMask.
-Oryginalny PS pozostaje niezmodyfikowany, z niepowiązanymi celami koloru.
-Na draw wymagamy jednoznacznego GBuffer przed kopią native, znanej listy,
-root/topologii/viewportu/scissor, pełnych formatów i extentów powiązanych
-RTV/DSV oraz tożsamości źródłowego PSO. Tożsamość DSV klasy porównujemy
-z zasobem źródłowym kopii native również przy finalnym readback, niezależnie
-od kolejności nagrywania przez workery. Niezgodny dowód odrzuca zrzut.
-Brak kwalifikacji raportujemy jako `shader_not_qualified_for_replay`.
-
-Na RTX 4070 Ti wykonano 16 scenariuszy A/B z oryginalnymi parami gry
-`33f2a6f8…/d11daf58…`, `a899cba0…/d11daf58…` dla źródłowego DepthWriteMask
-ALL i ZERO (w drugim przypadku z odpowiednim depth prepass). Użyto
-produkcyjnego klasyfikatora, deskryptora replay i modyfikacji ID. Porównano
-22 118 400 bajtów GBuffer, D32 i S8. Wszystkie były identyczne bitowo.
-Clip distance wyłączyło 5392 piksele na parę, occluder 1176, a odczyt
-głębi widocznych fragmentów i ID różnił się o 0 ULP. Kontrole negatywne
-blend i depth ALWAYS zostały odrzucone. Debug layer rejestrowała oczekiwane
-ostrzeżenia o niepowiązanych kolorach prywatnego replay i odmiennym clear
-fixture. Test nie jest potwierdzeniem pełnego pokrycia w silniku gry.
-
-Raw fragment API3 zachowuje sentinel 0x40000000 (float32 2.0) w drugiej
-składowej clear R32G32_UINT. Potwierdzono go na GPU w 335616 pikselach tła.
-Legacy API2 nadal zwraca zero głębi dla pierwotnie wyzerowanych pikseli.
-JSON57 dla etykiety replay dodatniej rozdziela raw zero-clear, obserwowane
-zero z ważną zgodną/inną głębią, niepoprawną głębię i raw unknown. Dla braku
-zero testuje przesunięcia 63, 64 i 65 px wewnątrz tej samej etykiety w osi X
-i Y. Podaje liczbę porównań i powtórzeń, bez automatycznego rozpoznawania LOD.
-Post podaje liczbę zer przeniesionych z piksela native opisanego przez replay
-i ich zgodność głębi. Nie wypełniamy braków przez interpolację ani na podstawie
-samej periodyczności. Exact wartości cb0/cb7 i tożsamość t67 przy draw nadal
-wymagają osobnego dowodu GPU, jeżeli będzie potrzebne rozróżnienie przebiegów.
-
-Użytkownik uzgodnił, że także przezroczyste szkła należą do NPC jak ubranie.
-W nowej analizie wybranych shaderów zaobserwowano 3010 drawów distortion
-na 102 klatkach w rank54 (D32S8, ten sam zasób co native) i 2642 drawy
-transparent na 93 klatkach w rank56 (D32, inny zasób). PS distortion ma
-zapisy UAV. Read-only transparent ma blending i dwa discard przed wieloma
-operacjami wave; istniejący parser klasy ID nie dopuszcza takiego układu.
-Nowa diagnostyka JSON57 `transparent_equipment` zachowuje do 4096
-przypisanych zakresów z jednoznacznych grup Transparents i
-HologramDepth_and_Distortion, rank i relację do native copy, stany PSO,
-rzeczywisty DSV, format, rozmiar, flagi widoku i jawnie zaobserwowany stan
-na tej samej liście. Nie wykonuje dodatkowego drawu ani zmiany głębi.
-Metoda następnego etapu wymaga kwalifikacji read-only transparent z
-udowodnionym zachowaniem discard, prywatnego przebiegu porównanego względem
-rzeczywistej głębi D32 transparent w chwili drawu, osobnej warstwy widocznych
-fragmentów oraz sprawdzenia zgodności jej domeny przy native/post. Nałożenie
-widocznego szkła uzupełni ID jego właściciela, a niejednoznaczność między
-właścicielami zostanie jawnie oznaczona. Sama obecność siatki lub równość
-hasha nie potwierdza pikseli. Obecne wydanie rejestruje diagnostykę potrzebną
-do tego etapu, bez publikacji nieweryfikowanej maski szkła.
-
-Gry nie uruchamiano. Odbiór powinien obejmować pierwsze szczegółowe twarze
-po LOD, oprawki okularów, równoczesny zapis obu masek i szkieletów podczas
-ponowień oraz pola `preparation`, `replay_coverage_difference` i
-`transparent_equipment` w capture.json.
-
-Weryfikacja kodu kolejki na izolowanym workerze z modelowanym wynikiem
-kompilacji sprawdziła rejestrację źródła przed włączeniem przygotowania,
-obsługę kolejki, zapis cyklu przygotowania, powtarzane drawy tego samego
-PSO, odrzucenie odczytu innej klatki i wybór zimnego wpisu tylko po
-odpowiednim fence. Próba produkcyjnego resolve na syntetycznych tablicach
-sprawdziła rozróżnienie czterech rodzajów zer, surowe unknown, okres 64 px
-oraz zachowanie dotychczasowej kontroli głębi i konfliktu etykiet. Niezależny
-review wykazał potrzebę nowej próby wstępnej po zamknięciu watch skinningu
-oraz ścisłego powiązania DSV i rank z native copy. Oba problemy poprawiono
-i powtórnie przejrzano. Próba ponowienia z pozy wymaga odbioru w grze.
-
-### 0.36.24 / cvdc.63 — kwalifikacja GBuffer i pełny cykl przygotowania PSO
-
-Poprawki realizują ustalenia review 0.36.23 (`reports/review-0.36.23.md`).
-Mask API9, renderer ID API5, prewarm API3, diagnostyka wariantów v4,
-przygotowania v2 i transparent v2 dopisują funkcje z zachowaniem rozmiarów
-dotychczasowych wierszy ABI. JSON58 zachowuje nowe informacje; kolektor
-wymaga ścisłej zgodności buildu hosta.
-
-Test GPU na RTX 4070 Ti objął trzy rzeczywiste pary czterocelowego
-GBuffer z discard przed WaveActiveBitOr (PS `be6817ac…`) oraz dwie pary
-trzycelowego GBuffer bez discard (PS `6797874c…`). W 42 scenariuszach
-porównano 52 752 384 bajty oryginalnych GBuffer, głębi D32 i stencil S8.
-Wszystkie były identyczne bitowo, 240 976 dodatnich etykiet miało zgodny
-dowód pokrycia i prywatnej głębi. Uwzględniono DepthWrite ALL/ZERO,
-clip distance, checker discard, zróżnicowanie wave i zasłonięcie.
-Negatywne próby rzeczywistych potoków z zerowymi zapisami RTV oraz
-samym velocity, nietypowym rate strumienia per-instance i deklarowanym
-SV_InstanceID potwierdziły odmowę kwalifikacji. Sprawdzono sygnatury
-DXBC ISGN i DXIL ISG1. Identyfikatory wszystkich pięciu par i wyniki
-testów zapisano w manifeście `UPSTREAM.json`. Kwalifikacja w runtime
-opiera się na klasach, kodzie i stanie PSO oraz faktycznych wiązaniach.
-
-Mapę etykiet native zamrażamy dla wszystkich zarejestrowanych NPC w
-momencie uzbrojenia. Typ encji spoza mapy sprawdza pasywny cache RTTI
-przygotowany na wątku gry. Jedynie udowodnione non-NPC otrzymuje tag tła.
-Obserwacja skinningu nadal ma konserwatywny zbiór kandydatów i własne
-budżety. Zbiór wymaganych adnotacji jest sumą dodatnich etykiet z replay
-post i kontrolowanego głębią ID post przy wybranej masce ID. Przy ID
-native oraz pozie obliczamy widoczność post wewnętrznie. Brak wymaganych
-kości u końcowo widocznego NPC powoduje odrzucenie całego zrzutu.
-
-Przygotowanie analizy replay-only i kompilacji ID ma osobne tryby i
-diagnostykę. Retry obejmuje także przejściową presję kolejki oraz slotów
-cache, przy zachowaniu terminu i limitu dwóch ponowień. Zmiana trybu
-nie przeznacza pamięci na wariant ID przy samym replay. Rejestr PSO
-zwalnia wygasłe źródła po zakończeniu pracy workera. Marker generacji
-i obserwator COM na obiekcie źródłowym chronią także ścieżki replay,
-skinningu i kamery. Obserwator nie przypina źródła, a host przypina
-swój moduł przed instalacją jego vtable. Wygasłe źródła odkładają
-klony do retire. Metadane potoku używane przez journal głębi znajdują
-się na bieżącym obiekcie D3D, dzięki czemu historyczny wpis census nie
-potwierdza fałszywie stanu po ponownym użyciu adresu.
-
-JSON58 dodaje pełną macierz rozbieżności raw/resolved/post, konflikty
-właścicieli, niejednoznaczność i rzeczywiste maski zapisu RTV. Transparent
-v2 zapisuje status grafu, liczby zakwalifikowanych węzłów, stan i parametry
-subresource DSV, flagi draw i owner, zakres instancji oraz maski RTV.
-Ustalona własność widocznej geometrii szkła wymaga nadal dowodu D32
-transparent i synchronizacji przed kompozycją native/post.
-
-Weryfikacja poza grą obejmowała rzeczywisty D3D12 WARP ze 128 źródłowymi
-PSO (marker, odrzucenie starej generacji, odzyskanie wyłącznie wygasłych
-wpisów i retire klonu), izolowany worker harmonogramu z realną próbą
-WARP i testy CPU kodu resolve, macierzy, widoczności i serializacji JSON.
-Dodatkowy przegląd objął budżety rejestracji, cykl życia modułu i
-integrację wywołań. Odbiór w grze 2.5 pozostaje do wykonania, szczególnie
-przy pierwszej widoczności szczegółowej twarzy, oprawkach oraz dłuższym
-nagraniu obu masek i adnotacji. Gry nie uruchamiano.
-
-
-### 0.36.25 / cvdc.64 — depth prepass, źródła animacji i diagnostyka pokrycia
-
-Host rozwija przypiętą bazę 0.6.0 i zachowuje prefiksy dotychczasowych
-API. Mask API10 dodaje `RG_MASK_SHADER_DEPTH_CLASS` oraz sufiks
-`coverage_diagnostics` (API1), z osobną flagą finalnego przechwycenia.
-Kolektor wymaga dokładnego buildu cvdc.64 i zapisuje JSON59.
-
-Kwalifikacja dynamicznego replay obejmuje teraz 3RT z discard i wave.
-Osobna bezkolorowa klasa DepthPrepass wymaga zapisującego DSV GE,
-audytowanego oryginalnego PS bez efektów ubocznych, stencil ALWAYS
-oraz podziału instancji bez zmiany semantyki. DSV musi być rzeczywiście
-związany w jednoznacznym węźle przed native copy, z potwierdzonym stanem
-DEPTH_WRITE, i odpowiadać końcowemu zasobowi głębi. Replay zapisuje
-geometryczny dowód widoczności. Zgodność z RGB wymaga dalszej oceny.
-Blended material jest analizowany asynchronicznie na żądanie diagnostyki.
-
-Odczyt rzeczywistych właścicieli z próby wstępnej jest niezależny od
-szczegółowych zapisów diagnostycznych. Watch uwzględnia zgodną generację
-NPC w sumie kandydatów i rzeczywistych drawów. Retry przy outside scope
-przekazuje wyłącznie tożsamość i uruchamia nową próbę wstępną. Zachowuje
-pierwotny termin, wspólny limit dwóch prób i kompletny szkielet dla każdego
-końcowo widocznego NPC. JSON59 zawiera mapy zakresu także przy zwykłym
-zapisie pozy.
-
-Coverage API1 przechowuje do 4096 zakresów i wynik ich replay, status
-blended, stan RTV/DSV i dynamiczne wartości OM. Scope grafu obejmuje
-DepthPrepass, GBuffer, PostGBufferOverrides, Transparents i distortion.
-MaskDetails pozwala na 32 kopie stałych ditheringu i ewentualnie wybranej
-warstwy 64×64 t67. Kopia CBV zachowuje rzeczywiste wiązania, drugi dispatch
-korzysta z prywatnego odtworzonego SRV na podstawie żywego opisu, z dowodem
-PSR+NPSR wszystkich 64 możliwych warstw, pinu, markera i rewizji. Każdy
-niepotwierdzony warunek ma własny status. Brak stanu tekstury nie blokuje
-kopii samych stałych. Dane są bitowymi słowami float32, a źródło pozostaje
-w swoim stanie. Budżet GPU to 4 MiB alokacji scratch i jedna sterta 64 KiB.
-Nowa diagnostyka nie uruchamia się w wewnętrznej próbie wstępnej.
-MaskDetails wraz z ID zachowuje też kompaktowe surowe tagi
-`npc_renderer_id_raw.dds` przed resolve (R32G32_UINT), pod kontrolą
-budżetu obrazów i dysku. JSON podaje dostępność pliku.
-
-Audyt transparent odtwarza rzeczywisty holder aktywnej prośby RTUse na
-podstawie układu 2.5. Porównuje żywy resource z DSV przy draw i rozpoznaje
-stan przy jawnej barierze lub osobnej opcjonalnej próbie odroczonej.
-Limit czterech takich prób nie zużywa slotów obowiązkowego audytu głębi.
-W JSON59 pozostają też odrzucone próby bez przydzielonego ID dowodu.
-Kompozycja transparent oczekuje na rzeczywisty dowód domeny koloru i D32,
-finalnego zasłonięcia oraz przeniesienia native→post.
-
-Weryfikacja poza grą obejmowała 42 scenariusze GPU cache 2.5 dla GBuffer,
-DepthPrepass i blended, 144 scenariusze hologramu oraz osiem dwustopniowych
-kopii stałych i t67 z kontrolą przywróconego stanu graficznego i compute.
-Testy bitowe wykonano na RTX 4070 Ti. WARP potwierdził cykl życia
-rejestru SRV i rzeczywiste hooki COM dynamicznych stanów OM. Kontrole CPU
-objęły właścicieli i generacje watch, prośby holdera oraz kontrakt JSON.
-Wyniki wraz z otwartymi punktami odbioru opisano w
-`reports/review-0.36.25.md`. Gry nie uruchamiano.
-
-### 0.36.26 / cvdc.65 — wiązania materiałów, t67 oraz rzeczywisty D32
-
-Host nadal opiera się na tej samej wersjonowanej bazie 0.6.0.
-Mask API11 zachowuje dotychczasowe prefiksy. Coverage API2 dopisuje
-osobny getter i rozszerzone wiersze z pozostawieniem API1, jego rozmiaru,
-filtrowania grup, liczb i indeksów dither. Kolektor weryfikuje dokładny
-build i zapisuje JSON60.
-
-Zidentyfikowane statycznie źródło t67 to `bluenoise_64_rg.texarray` z
-64 warstwami 64×64, format DXGI11. `renderer_id_probe` przechowuje
-kompaktowe, zarezerwowane sloty rzeczywistych żywych stert CPU i widocznych
-dla shaderów. Kopie mają osobną rewizję i udział w metadanych źródła;
-ewidencja 3M slotów (48 MiB) oraz osobne limity 4096 źródeł noise i
-65536 widoków materiałowych zapobiegają mnożeniu pełnych opisów przez
-kopie do pierścienia. Wygaśnięcie zasobu unieważnia każdy slot. JSON60
-odróżnia nieznaną stertę, nieobserwowany slot, niepoprawny typ, copy,
-zwolnienie, limit, tożsamość i stan. Zmiana rewizji do readback blokuje
-dowód, także przy zachowanej kopii prywatnej.
-
-`DeferredDecals` i `Hair_Opaque` mają własne zakresy coverage w
-zatwierdzonym grafie typu 1. `native_id_shader` rozpoznaje strukturalnie
-3RT metal_base, decal z bias 838, sparse emissive oraz odrębne hair
-basecolor i hair solid. Asynchroniczny worker analizuje dokładny DXIL
-także bez ditheringu, a statyczne bezpośrednie odczyty t8/t10/t33/t74/t67
-mają osobną maskę. Powiązanie SRV przy realnym drawie obejmuje opis,
-żywy zasób, rewizje, pochodzenie kopii i stan. Pasywny audyt znanych
-tagów 8ad21348, 1f9c77e5 i 8a85545a porównuje holder do rzeczywistego SRV.
-Nie utożsamia samej zgodności zasobu z wpływem na późniejszy materiał.
-
-Nowa kwalifikacja VS-only obejmuje wszystkie puste etapy PS, także
-historyczne warianty. Private depth prepass zachowuje VS i jego clipping,
-bez koloru i bez wpływu na stencil sceny. Brak materialnego dowodu
-uniemożliwia merge samodzielnej geometrii do maski. JSON60 rozróżnia
-gotowość klasy, rzeczywiste nagranie prywatnego drawu i zgodność DSV z
-końcowym native depth. W nagraniu 0.36.25 zarówno 114 wcześniej pominiętych,
-jak i 251 wcześniej obsługiwanych zakresów no-PS miało udany replay
-materialny tej samej siatki i właściciela. Sprawdzono cztery rzeczywiste
-VS na GPU, bez rozszerzenia list hashy do egzekwowania kwalifikacji.
-
-`render_flow` identyfikuje właściwy D32 i kolor na podstawie
-udowodnionej ścieżki native aktywnego holdera oraz pasywnego unwind ramki
-SetRenderTargetsMain i settera DSV. Zachowuje zaakceptowane RTUseBegin
-z właściwego Main, generację, holder, native texture ID i rewizję actual
-OM. Wielokrotność legalnego Begin/End innego tagu nie blokuje D32.
-Zagnieżdżenie, utrata lifetime, zły callsite, odmowa holdera, DSV,
-kolor i zły Begin mają rozdzielone statusy. Każdy nowy OM, Reset,
-ClearState, bundle, render pass i alias unieważnia odpowiednie
-wcześniejsze poświadczenia.
-
-`material_probe` rejestruje w MaskDetails maksymalnie cztery dowody ROI
-do 64×64: dwa decal, jeden hair basecolor, jeden transparent. Badane są
-rzeczywiste materialne RTV i oryginalny draw, bez powtórzenia jego PS.
-Wymagana jest jawna obserwacja RENDER_TARGET, pojedynczy audytowany COM
-draw, pełne dopasowanie właściciela, listy, generacji, PSO, graph member
-oraz aktualnej i zamrożonej OM. Przy prywatnych frozen RTV/DSV zachowujemy
-ich własną obserwację i rewizję, niezależną od oryginalnych CPU slots.
-Kopie RT wracają do dokładnego stanu, bez zmiany OM. Nieskończone lub NaN
-komponenty half są rozróżniane, ±0 nie zmienia widocznego RGB. Budżet to
-do 3 MiB committed readback i upload, z markerami obu faz i fence. Mapy
-ROI mają osobne statusy i liczniki; nie służą domykaniu maski.
-
-W przypadku D32 z potwierdzonym holderem, kolorem, read-only DSV oraz
-jawnym DEPTH_READ i NPSR, opcjonalny prywatny dispatch odczytuje dokładne
-bity float32 przed i po drawie. Wymaga rzeczywistego R32_TYPELESS i
-kompatybilnego SRV R32_FLOAT. Zachowuje stan, OM i wszystkie znane root
-tables; raw setters oraz callback restore nie modyfikują trackera.
-Osobny limit do 1 MiB obejmuje GPU outputs, dwa markery odczytu i
-osobne statusy. Kolektor porównuje oba D32 ROI z zachowaną native depth
-bitowo. Zgodne dodatnie głębie mogą zostać porównane z post przy
-identycznym mapowaniu nearest i istniejącym DepthAgrees. Porównanie
-dotyczy zmienionych pikseli i zachowuje jawne clear0. Nie dowodzi
-przeżycia wkładu po późniejszych zapisach ani ground truth DLSS.
-
-Testy poza grą opisano w `reports/review-0.36.26.md`. Odbiór rzeczywistych
-wiązań i końcowej widoczności materiałów wymaga nagrania 2.5. Gry nie
-uruchamiano.
-
-### 0.36.27 / cvdc.66 — rejestr SRV i tożsamość rzeczywistej sterty
-
-W 185 przechwyceniach 0.36.26 wszystkie 1890 odczytów t67 i 10 196
-obserwacji t8/t10/t33/t74 zgłosiły `heap_unknown`. Jednocześnie każdy
-zrzut zawierał potwierdzony GPU odczyt t0 włosów, korzystający z tych samych
-hooków CreateSRV/CopyDescriptors i przeliczenia uchwytu GPU na CPU. Liczniki
-RTV/DSV potwierdziły wczesne podłączenie hooków. Zatem nie udało się
-powiązać faktycznie związanego obiektu z wpisem rejestru SRV; poprzedni
-status obejmował wiele możliwych szczegółowych przyczyn, bez ich liczników.
-
-Lookup t67 i materiałów otrzymuje rzeczywisty obiekt shader-visible heap
-z `auditTable` oraz urządzenie z natywnej listy po unwrap Streamline, tak
-jak działający odczyt OM. Rejestr sprawdza właściciela COM sterty, zakres
-i stride, identyczność i żywy marker sterty. Gdy sterta nie była wcześniej
-zarejestrowana, może zarejestrować jej aktualny żywy obiekt, pozostawiając
-wszystkie niezaobserwowane sloty nieznane. Ponowne pozyskanie budżetu
-przy żywej stercie umożliwia rozpoczęcie ewidencji nowych mutacji.
-
-Niezależna rejestracja obu stałych pul gry 2.5 odbywa się w istniejącym
-hooku GpuApi::InitDevice, synchronicznie po pomyślnym powrocie oryginału.
-Weryfikujemy instrukcje init obu pul i ich tworzenia, kod ustawienia flagi
-gotowości, aktualny obiekt urządzenia i rzeczywiste deskryptory stert.
-CPU pool ma 0x28000 slotów, ring 0xdc240+0x18000, czyli 1 000 000 slotów.
-Na znanym urządzeniu upewniamy się, że jego rzeczywista tablica COM jest
-hookowana. Obserwacja używa uchwytów silnika w potwierdzonym zakresie
-żywotności inicjalizatora; zwykłe hooki zapisów i kopii nie dereferencjują
-globalnych struktur silnika. Wcześniejsze, nieznane sloty zachowują status
-braku dowodu.
-
-Na t67 pinujemy rzeczywistą stertę źródłową przy rejestracji kopii GPU.
-Po fence wymagamy tej samej żywej sterty, rewizji kopii i oryginalnego
-widoku, zasobu i statusu kopii. Nadal obowiązują stan wszystkich warstw,
-oryginalna mapa komponentów SRV, marker i poprzednie warunki restauracji
-graphics/compute. Pin zwalniamy przez retire. Nie zmieniamy oryginalnego
-discard, masek ani tolerancji głębi.
-
-Host cvdc.66, mask API12, coverage API2, JSON61. Sufiks hosta
-`srv_registry_diagnostics` (v1) podaje jawne statusy rejestracji podczas
-InitDevice oraz liczniki pochodzenia i odmów rejestracji, wykorzystania
-budżetów, żywych widoków, zapisów, kopii i odczytów. JSON61 zapisuje
-je w `coverage_diagnostics.srv_registry` ze wskazaniem, że stanowią sumy
-sesji w momencie readbacku. Poprzednie prefiksy API pozostają zgodne.
-Szczegóły testów i review w review 0.36.27 (`reports/review-0.36.27.md`).
-
-### 0.36.28 / cvdc.67 — konflikty stert, VRAM i VRS
-
-W nagraniu 0.36.27 z 62 prób zapisano 18. Rejestr raportował 26 900
-odmów nakładających się zakresów. Wszystkie próby odczytu t67 i 2046
-wiązań tekstur materiałowych nie otrzymały potwierdzonego widoku.
-43 próby nie uzyskały certyfikatu DLSS po wyniku Streamline 39.
-
-Rejestr SRV zachowuje odrębne sterty COM oraz prywatny marker cyklu
-życia każdej puli. Zakresy o różnych resztach względem stride nie
-dzielą slotów. Nawet przy równych tokenach można odczytać rzeczywistą
-stertę powiązaną z GPU, jeżeli jej slot ma dowiedzioną historię.
-Nierozstrzygnięta mutacja unieważnia wyłącznie pasujące sloty.
-CopyDescriptors ma źródło ze sterty CPU-only. Przy jednoznacznie
-potwierdzonej mutacji zachowujemy zapis pozostałych stert, także przy
-kopii CPU→visible o równych tokenach.
-
-W przypadku dokładnego konfliktu slotów dodatkowy dowód celu może
-pochodzić z dwóch audytowanych miejsc gry 2.5. Powrót 3473b5
-dotyczy CreateShaderResourceView, 335e8f dotyczy CopyDescriptors tabeli
-graphics. Zapis instrukcji i danych unwind, tożsamość bieżącego alokatora,
-ticket puli opublikowany po InitDevice oraz rzeczywiste parametry muszą
-być zgodne. Pasywny unwind ani odczyt lokalnych wartości nie wykonują
-funkcji gry. Docelowy ticket po zakończeniu wywołania weryfikujemy
-ponownie. Nieczytelny lub utracony dowód nie pozwala zastąpić puli.
-Testy lokalnego PE i syntetycznych ramek weryfikują pozytywne i
-negatywne ścieżki; faktyczne wywołanie callsites w grze pozostaje do odbioru.
-
-Późna rejestracja może ujawnić historyczną kolizję. Rejestr zachowuje
-ograniczoną historię rekordów CPU, także kopii tranzytowych. Epoch
-powiązany z capture odwołuje wcześniejsze niepewne twierdzenia o SRV
-i t67, również w starym coverage API. Lookup depth t0 w ModifyDepth
-i HairFullscreen korzysta z dokładnego rejestru oraz dedykowanego
-limitu widoków depth. Zachowujemy dotychczasowe warunki widoczności,
-stanów, formatu, proweniencji shaderów i odczytu GPU.
-
-Streamline 2.14.1 zwraca przy utracie budżetu VRAM eWarnOutOfVRAM
-(39). Ścieżka w lokalnym sl.common.dll potwierdza ostrzeżenie po
-kontroli budżetu sterownika. Przed ponowną alokacją czekamy pasywnie
-na watermark faktycznego reap z poprzedniego przechwycenia oraz
-przy anulowaniu na wygaszenie palet. Bramka nie przedłuża bez końca
-próby. Log rozdziela ostrzeżenie, inne błędy Evaluate i odczyty
-budżetu. Projekcję nadal potwierdza wyłącznie wcześniejszy pełny
-dowód, obejmujący poprawne Evaluate.
-
-W klatce 25430 wszystkie 4796 pikseli różnicy maski replay/ID NPC 1992
-mają surowy clear RTV ID i ważną głębię. Na RTX 4070 Ti przeprowadzono 32
-scenariusze A/B na rzeczywistych parach VS/PS z cache 2.5.
-Przy tym samym VRS potwierdzono bitową zgodność 4RT/D32/S8 i zakresów
-ID/replay. Różne stopy VRS prepass i GBuffer wytwarzają 1609–1630
-niezapisanych tagów przy 2×2. Sam prepass nie dowodzi końcowej
-widoczności geometrycznego piksela. Przydział 32 prób ditheringu
-obejmuje teraz rezerwę ośmiu dla obu grup. Pasywne hooki COM List5
-zachowują informacje o bazowej stopie, combinerach i obecności
-obrazu VRS. Treść obrazu pozostaje nieodczytana, więc efektywna
-stopa ma jawny brak potwierdzenia.
-
-Mask API13, JSON62. Registry v2, watermark retirement i coverage VRS
-API1 są osobnymi sufiksami zachowującymi poprzednie prefiksy. Wyniki
-testów i review 0.36.28 (`reports/review-0.36.28.md`) oraz
-analiza ubytków (`reports/maski-2026-12-21-03627/analiza-03628-maski.md`).
-Odbiór rzeczywistych stanów t67/VRS, skuteczności bramki pamięci i
-etykiet obu masek wymaga kolejnego nagrania 2.5. Gry nie uruchamiano.
-
-### 0.36.29 / cvdc.68 — tłum instancjonowany, t67, obraz VRS i CPU skinning
-
-Nagranie 0.36.28 potwierdziło działanie rejestru SRV i bramki pamięci
-GPU. Wszystkie 1914 prób t67 miały opis widoku, jednak odczyt danych
-zakończył się statusem `state_unknown`. W 28 002 wierszach coverage
-był związany obraz VRS. 40 ze 137 rozpoczętych prób nie zmieściło się
-w budżecie CPU skinningu 256 MiB. Szczegóły utraconych postaci i
-dotychczasowe pomiary zachowuje raport nagrania 0.36.28.
-
-Właściciele pomijanych sylwetek z Black Sapphire pochodzą z systemu
-animowanego tłumu `entInstancedAnimationComponent`. Audyt 110 szablonów
-paradise i 42 inst_club wykazał 1249 sklasyfikowanych komponentów i 863
-unikalne klucze z siatką, AnimSet, próbką animacji, nazwą komponentu
-źródłowego i klasą encji. Klucze są w `instanced_crowd_catalog.hpp`.
-Manifest odnotowuje sumy źródeł i katalogu. Zgodnie z decyzją użytkownika
-widoczny tłum z tego katalogu wyklucza całą próbę przy zbieraniu danych
-NPC. Zapis jego maski i szkieletu zostaje odłożony. Identyfikacja żywego,
-przypiętego komponentu i rzeczywistej siatki następuje przy oryginalnym
-drawie. Surowe tagi tła mają ustawiony bit 31, tag tłumu dodatkowo bit
-30. Stare API ID normalizują oba rodzaje tagów do tła. Nowy getter
-owner-raw API4 oraz jego dowód głębi mogą udokumentować również klatkę
-bez dodatnich, klasycznych etykiet NPC, nie zmieniając jej statusu w
-dotychczasowym API. Wymagany jest skuteczny readback, dowód grafu,
-marker, fence, wspólny zasób D32 i bitowa równość dodatniej głębi
-każdego piksela będącego dowodem odrzucenia. Log i licznik serii
-wyróżniają `ExcludedCrowd`. JSON zapisuje stan filtra, zakres
-obserwacji i liczniki braku inventory. Brak dowodu może pozostawić
-materiał do kwalifikacji offline. Filtr obejmuje audytowane systemy
-tłumu i przebiegi obsługiwane przez instrumentację ID, a nie wszystkie
-typy ciał w grze.
-
-t67 nadal wymaga rzeczywistego SRV, poprawnego opisu i pochodzenia
-kopii. Lokalny odczyt wymaga znanego stanu wszystkich 64 warstw.
-W razie braku zapisu w lokalnej ewidencji barier dodatkowa ścieżka
-sprawdza dokładny, żywy zasób COM i unikalny klucz natywnego trackera
-2.5, aktualny i pierwszy stan C0 dla całego zasobu, brak zmian aliasu,
-split/enhanced oraz nieopróżnionych barier. Dowód wymaga jeszcze
-rzeczywistej kolejności list prefix/body w ExecuteCommandLists,
-markera, fence oraz ponownej kontroli holdera i SRV. Tekstura
-z niepełną ewidencją ma jawny powód odmowy. Dither state API1
-przekazuje osobne statusy warstw, flag i natywnego dowodu submission.
-
-Obraz VRS jest rzeczywistym R8_UINT związanym przez List5. Kopia
-GPU w pobliżu oryginalnego drawu przywraca `SHADING_RATE_SOURCE`.
-Stan może pochodzić z lokalnej bariery lub z audytowanego settera
-gry 2.5 (22f1390 i powrót COM 22f13fa) oraz natywnego trackera i
-łańcucha submission. Odrębny marker jest zapisywany po oryginalnym
-drawie. Mapy obejmują maksymalnie 32 próby, 65536 bajtów na próbę,
-z limitami według przebiegów. Matryca każdego drawu zachowuje swoją
-tożsamość i status. Obserwacja Enhanced Barrier przez rzeczywisty
-slot 80 List7 blokuje dowód oparty na niepełnej historii barier.
-Wyniki są ponownie weryfikowane pod koniec readbacku. Utrata dowodu
-usuwa niezweryfikowany payload z JSON. Treść obrazu VRS oraz stopę
-bazową i combinery zachowujemy jako informacje do diagnostyki.
-
-Podniesiono oba limity CPU skinningu do 1 GiB. Budżet GPU to 256 MiB.
-Kontrole epoch, przepełnień, kompletności, zwalniania i anulowania
-pozostają aktywne. Limit nie stanowi rezerwacji całej pamięci przy
-uruchomieniu gry.
-
-Host cvdc.68, mask API14, JSON63. Testy GPU RTX 4070 Ti i WARP dla
-t67, test GPU VRS na RTX 4070 Ti, test rzeczywistych hooków COM,
-testy granic CPU, normalizacji tagów, odrzucenia i kontraktu klienta
-zakończyły się poprawnie. Szczegóły oraz granice weryfikacji są w
-review 0.36.29 (`reports/review-0.36.29.md`).
-
-
-### 0.36.30 / cvdc.69 — przygotowane ciała, VRS i klasy Hair_Opaque
-
-Owner raw API5 utrzymuje bit31 dla tagu tła oraz bit30 dla komponentu
-wyłączonego z datasetu. Ten drugi obejmuje teraz zarówno instancjonowany
-tłum, jak i przygotowane ciała. Kolektor wiąże go z klasyfikacją i
-generacją właściciela w snapshotcie. Katalog 3023 kluczy pochodzi z 27
-szablonów, 476 appearances i 429 potwierdzonych grup. Odrzucenie wymaga
-bitowo zgodnej dodatniej głębi końcowego D32, przed publikacją plików.
-
-Mask API15 dopisuje getter mask_material_recovery i flagę przechwycenia.
-Dodatkowy UAV R32_UINT jest alokowany po obowiązkowych zasobach sparse,
-z rezerwą na kopię sceny i w dotychczasowym budżecie. Pole w wpisu sparse
-przechowuje niezależne bity głębi dodatkowego, pełnoczęstotliwościowego
-przebiegu materiału. Resolve zachowuje normalną etykietę, wystawia osobny
-dowód tylko dla unikalnego wspólnego właściciela z dokładną głębią. Klient
-sprawdza tożsamość obu DSV, marker i fence, używa dowodu wyłącznie dla
-surowego zero/clear, a wynik przechodzi zwykłą kontrolę post-DLSS.
-
-Prywatny replay GBuffer wymaga pozytywnej kwalifikacji odczytowej pary,
-bezpiecznego PSO i przywracalnego VRS. Dwa PASSTHROUGH ignorują wejściowy
-obraz VRS podczas 1×1, potem wracają dokładne stare combinery/rate.
-Prywatny draw omija hook diagnostyki materiału/VRS, aby nie rejestrować
-podwójnego drawu ani nie wejść ponownie pod capture mutex. Kontrola
-kopiowania stencil włosów odrzuca utraconą historię i aliasing.
-
-Nowa klasa Hair_Opaque 3RT zachowuje konserwatywny SV_DepthLessEqual,
-discard i warunek stencil. Klasa GBuffer z drugim discard zachowuje
-oryginalne VS/PS i WaveActiveBitOr. Testy kwalifikują strukturę, nie
-listę hashy. Trzy dokładnie zbadane shadery rozszerzają katalog
-wyłącznie diagnostyki t67. Natywny odczyt t67 dopuszcza niezależny
-first-use tracker przy dowodzie jego stanu i braku current entry,
-śledzi też przyczyny odmowy 52–60. Sam global state lub flaga bypass
-nie umożliwiają odczytu.
-
-JSON64 opisuje recovery, właścicieli przygotowanych ciał i nowe klasy.
-Wyniki sprzętowe i review są w review 0.36.30 (`reports/review-0.36.30.md`).
-Gra nie była uruchamiana podczas przygotowania wydania.
-
-### 0.36.31 / cvdc.70 — filtry sceny, Hair_Opaque 4RT i rzeczywisty upload t67
-
-Mask API16 zawiera nowe sufiksy `renderer_id_empty_observation` (API1)
-i `coverage_dither_uploads` (API1). Dither state API2 rozróżnia certyfikat
-uploadu od bieżącego stanu zasobu przy drawie. Mask material recovery API2
-zachowuje oryginalną stopę VRS. Legacy ID i jego dowód DSV mają dotychczasowe
-znaczenie. JSON65 zapisuje odrębne wyniki dowodów, liczniki i statusy filtrów.
-
-Hair_Opaque 4RT kwalifikuje się przez rzeczywisty PSO i audyt struktury
-DXIL, w tym 2 lub 3 discard, zapis dokładnego SV_Position.z jako
-SV_DepthLessEqual, EQUAL/KEEP oraz brak zapisu zewnętrznego UAV.
-Zakwalifikowany wariant ID może dostarczyć gotowy dowód struktury replay
-bez czekania na niezależną analizę materiału diagnostycznego. Split drawu
-zachowuje zakres instancji, oryginalny VS/PS i prywatną płaszczyznę stencil.
-GBuffer bez discard ma klasy wave i opaque solid po zweryfikowaniu kodu.
-
-Dla VRS usunięto wymuszanie 1×1 i dodatkowy przebieg prywatny. Wspólny
-merge zwykłego replay zapisuje odrębne bity głębi materiału przy oryginalnej
-stopie i sprawdzonych powiązaniach GBuffer/DSV. Dodatkowy dowód etykiety
-wymaga unikalności, dokładnych bitów dodatniej głębi sceny, zgodnego
-właściciela, markerów i fence. W obrazie ID odzyskujemy jedynie raw clear
-z pozytywnym dowodem. Piksela bez potwierdzonego materiału nie wolno uznać
-za dowód widocznego materiału na podstawie samego prepass. Przy niepełnym
-pokryciu pozostałych przebiegów zachowujemy klasyczną maskę jako osobną
-obserwację i raportujemy `replay_only_raw_clear_unproved`.
-
-Odczyt t67 ma dodatkowy tor w `noise_upload.cpp`. Zweryfikowany callsite
-2.5 kopiuje pełny subresource z bufora uploadu na listę COPY. Obserwacja
-zatwierdza faktyczny committed resource, jego generację, layout kopii,
-pełne 64 warstwy oraz tę samą listę/submission na rzeczywistej kolejce.
-Prywatny mirror wykorzystuje źródło oryginalnego uploadu, zapisuje marker
-i własny fence kolejki. Oczekiwany digest 2 MiB pochodzi z audytu rzeczywistej
-tekstury gry. Jest dodatkową kontrolą zawartości obserwowanego uploadu,
-a odczyt danych nie opiera się na kopii assetu z archiwum. Wymagamy także
-zgodności żywego holdera z flagą bypass 0x40, rejestru SRV, jego rewizji,
-mappingu komponentów i niezmienności zasobu po uploadzie. Obserwacja
-tekstury odbywa się bez bariery na jej oryginalnym zasobie. Zasoby mirror
-pozostają ważne do potwierdzonego końca ich GPU i cyklu życia listy.
-Rejestr porównuje canonical IUnknown przy aliasach interfejsów COM.
-W razie niepotwierdzonego submission zachowuje ograniczone piny, a
-późne zakładanie hooka nad innym detourem REDGraph jest odrzucane.
-Pula czterech kandydatów ma 512 MiB budżetu żywych unikatowych źródeł
-uploadu, osobną własną kopię tekstury, marker i CPU payload.
-Niepotwierdzony upload ma szczegółowy powód w JSON, z zachowaniem reason
-oryginalnego natywnego trackera. Legacy diagnostyka zachowuje stałe bez
-payloadu z nowego toru.
-
-Pusty wynik ID jest dostępny przez osobny certyfikat rzeczywistego
-bufora bez dodatnich fragmentów, po clear/seal, sprawdzeniu obu markerów,
-fence, doboru D32 i grafu. Status odczytu nie jest deklaracją pokrycia.
-Kolektor dodatkowo wymaga stabilnego rejestru, owner callback tej klatki,
-braku pozytywnych lub niejednoznacznych pikseli niezależnego replay, braku
-pominiętych znanych NPC i potwierdzonej obserwacji grafu transparent.
-Nieznany pominięty draw przy zarejestrowanych kandydatach uniemożliwia
-przyjęcie pustego wyniku. Nieznane piksele pozostają jawne.
-
-Odbiór runtime nadal wymaga przechwyceń Cyberpunk 2077 2.5. Szczegóły
-testów i zakres sprawdzeń zawiera review 0.36.31 (`reports/review-0.36.31.md`).
-
-### 0.36.32 / cvdc.71 — pełna kwalifikacja katalogu i rozdzielenie ID od replay
-
-Oba przypięte cache 2.5 ponownie sprawdzono programem DXC. Katalog obejmuje
-3350 unikalnych PS i wszystkie 13 017 par VS/PS odczytanych z CompiledTechnique.
-Przy użyciu dokładnej inspekcji, generowania dodatkowego wyjścia ID i
-walidatora DXIL hosta sprawdzono każdą parę, w tym 5521 par rodzin GBuffer
-i Hair_Opaque. Przejściowa kopia bytecode służyła wyłącznie lokalnym testom.
-
-Z 4707 par mieszczących się w kontrakcie liczby celów 3/4 RT, 4669
-przeszło składanie i walidację, wobec 4452 w cvdc.70. Przyjęto 217 nowych
-wariantów, bez straty wcześniej walidowanych. Wszystkie 272 pary solid hair
-mają teraz dowód dokładnej głębi. Pozostałe 38 par odrzuca inspekcja: 14
-wiązań UAV, 16 par pojazdów z dwiema operacjami wave i 8 par billboardów
-roślinności z wyjściem SV_Depth. Pary poza uzgodnionym zakresem przebiegów
-mają jawny status w katalogu. Z 4669 par 4427 jest statycznymi kandydatami
-replay, 140 nie ma dowodu niezależności pokrycia od wave, a 102 nie spełnia
-kontraktu wejść replay. Wszystkie wymagają rzeczywistego PSO i drawu.
-
-`native_id_shader` rozdziela inspekcję programu od warunków potoku i
-prywatnego replay. Hair_Opaque wymagają pełnych wyjść materiałowych i
-pojedynczego dokładnego zapisu raster Z dominującego jedyny powrót.
-Kontrola CFG zachowuje wszystkie oryginalne warunki i odrzucenia. Dla
-pojedynczego WaveActiveBitOr sprawdzamy, czy odrzucenia mogą wystąpić po
-wave oraz czy wynik wave może wpływać na sterowanie i pokrycie. Poprzedni
-kontrakt overlay 4RT zachowuje osobną zgodność z testami sprzętowymi.
-Właściwości niepotwierdzone w split replay nadal mogą być badane przez
-oryginalny draw z dodatkowym wyjściem ID przy dokładnym stanie PSO.
-Nie rozszerzono reguł kompozycji materiałów przezroczystych.
-
-W fallbacku historycznej kwalifikacji rzeczywisty PSO zgodny z klasą
-replay może otrzymać nową inspekcję asynchroniczną po starej odmowie
-stanu. Pozostałe historyczne przyczyny odmowy zachowują znaczenie.
-Zachowano wszystkie sprawdzenia grafu, instancji, descriptor bindings,
-stencil, rozdzielczości i końcowej głębi w obu domenach.
-
-Mask API16 i JSON65 zachowują strukturę. Pole shader_feature_bits
-przygotowania PSO rozszerza się o bity 128, 256, 512 odpowiednio dla
-niezależności pokrycia wave, zgodności overlay i dokładnej głębi włosów.
-Host i kolektor współdzielą znaną maskę bitów. Wyniki testów i pełny katalog
-opisano w review 0.36.32 (`reports/review-0.36.32.md`).
-
-### 0.36.33 / cvdc.72 — dowód powierzchni DepthPrepass i rejestr NPC
-
-W sesji 0.36.32 przechwycono 67 klatek. Trzy największe ubytki ID miały
-odpowiednio 4265, 3836 i 2748 pikseli natywnych. W ich rzeczywistych
-DepthPrepass zaobserwowano rate 1×1 i combinery PASSTHROUGH/OVERRIDE,
-czyli stopę z zaobserwowanego obrazu VRS. W odpowiadających przebiegach
-ditheringu GBuffer użyto zwykle 1×1 oraz PASSTHROUGH/PASSTHROUGH. Piksele
-z ubytkiem miały dodatnią głębię sceny i surowy sentinel clear w ID.
-Dotychczasowy dowód materiałowy poprawnie pozostał pusty w tych miejscach.
-
-Nowa ścieżka diagnostyczna przygotowuje wariant wyłącznie dla oryginalnego
-DepthPrepass z niepustym i zakwalifikowanym PS discard. Rozszerzenie DXIL
-obsługuje null output signature bez modyfikacji oryginalnych instrukcji.
-Wariant dodaje per-instance etykietę oraz cel R32G32_UINT zawierający
-etykietę i surowe raster Z. Oryginalny PSO zachowuje działanie D32 i S8.
-Odmowy obejmują m.in. forced early depth, UAV, wave, sample frequency,
-wyjście SV_Depth i brak discard. Przed draw wymagamy rzeczywistego
-wiązanego DSV, jego stanu, rewizji, odnotowanych ustawień VRS, grafu
-i jednoznacznego wrappera. Własny DSV snapshot ma osobną pulę, a
-oryginalny OM, PSO i slot IA są przywracane po rzeczywistym draw.
-
-Odrębne bufory GPU, markery i funkcja readbacku zachowują statusy braków,
-skipped draws, nieznanych właścicieli, identyczność D32 i fence. Konflikt
-grafu jest trwały w obrębie próby. Opcjonalne źródła shaderów mają własne
-16 MiB budżetu, przygotowanie wariantów odrębną kolejkę 16 pozycji i cache
-128 PSO. Dotychczasowy worker obsługuje najpierw główne zadania. Główna
-pula źródeł shaderów pozostaje 48 MiB.
-
-W prywatnym replay kwalifikowany DepthPrepass zachowuje oryginalną stopę.
-Osobny opcjonalny bufor 4 B na wpis sparse zapisuje najbliższe bity
-głębi tego przebiegu dla danego NPC. Podstawowa pula 128 MiB i pole
-niezależnego materiałowego dowodu są zachowane. Resolve potwierdza
-wyłącznie unikalne, dokładnie zgodne z dodatnią D32 i klasyczną etykietą
-replay piksele. Tag z oryginalnego DepthPrepass jest oddzielnym dowodem.
-Surowe raster Z może być inne niż D32 przy coarse rasteryzacji, co
-ujawnia licznik różnych bitów. Wspólne dowody nie zastępują danych
-GBuffer. Zapis obrazów jest opcjonalny i nie zmienia etykiet ID w tym
-wydaniu.
-
-Kolektor zachowuje warunek kompletnego, stabilnego rejestru dla pustej
-maski ID. Po niestabilności może ponowić próbę, gdy raw observation,
-niezależna maska i owner callback są prawidłowe. Obowiązuje wspólny limit
-dwóch ponowień, termin wyboru klatki, anulowanie, retire i ponowna pełna
-weryfikacja. Rekordy rejestru z obu końców okna są dostępne w JSON i logu.
-
-Append-only mask API17 udostępnia `renderer_id_depth_owner_observation`
-i `mask_depth_owner_replay`. JSON66 dodaje ich statusy, liczniki i opcjonalne
-obrazy z oryginalnego oraz prywatnego przebiegu. Pakowanie i atomowe
-sprzątanie obejmują oba pliki. Szczegóły A/B i review opisano w
-review 0.36.33 (`reports/review-0.36.33.md`).
-
-### 0.36.34 / cvdc.73 — uzupełnianie maski ID potwierdzonym właścicielem DepthPrepass
-
-Użytkownik uzgodnił rozszerzenie maski ID o potwierdzone piksele
-powierzchni NPC. Kolektor uruchamia dowód DepthPrepass podczas końcowego
-przechwycenia, gdy wybrano natywne lub post ID, niezależnie od Mask and
-draw-owner details. Dane potrzebne do obliczeń są przetwarzane także
-bez zapisu opcjonalnych plików DDS.
-
-Uzupełnienie następuje podczas rozwiązywania natywnego ID. Wymaga
-poprawnego głównego ID z potwierdzoną tożsamością D32, surowego
-sentinel zero/clear, dodatniej etykiety oryginalnego DepthPrepass,
-tej samej jednoznacznej etykiety klasycznego replay i odpowiadającego
-jej dokładnego prywatnego dowodu dodatniej D32. Głębia surowego
-tagu jest kontrolowana pod kątem prawidłowej dodatniej raster Z,
-zaś dokładną zgodność zapewnia niezależny dowód per-pixel. Nie
-rozluźniamy warunku bitowej równości dowodu. Pokrycie materiału z
-dotychczasowego material recovery zachowuje pierwszeństwo i osobne
-liczniki. Warianty bez dowodu nie mogą uzupełniać etykiet. Prawidłowo
-odczytane oryginalne dodatnie, tła i nieznane tagi nie są nadpisywane.
-
-Końcowa natywna maska jest przenoszona do rozdzielczości po DLSS
-wyłącznie dotychczasową metodą nearest source, z istniejącą kontrolą
-zgodności głębi. Liczniki rozróżniają uzupełnienia native, poprawnie
-przeniesione i odrzucone punkty po DLSS, także per NPC. Dowód
-pokrycia materiałem nadal ma niezależny wynik w metadanych. Nie
-powstaje zastępcza maska ID dla nieudanego oryginalnego przechwycenia.
-
-Prewarm bit 4 uruchamia osobno asynchroniczne przygotowanie wariantów
-DepthPrepass przy rzeczywistej obserwacji view 0, gdy wybrano ID.
-Maksymalnie dwa żądania na klatkę i cztery oczekujące spekulacyjne
-zadania, w istniejącej odrębnej kolejce 16 oraz cache 128 PSO. Żądania
-aktywnego przechwycenia mają pierwszeństwo przed spekulacyjnymi,
-a dotychczasowe główne ID/replay przed kolejką DepthPrepass. Aktywacja
-prewarm nie wykonuje drawów ani nie zmienia VRS gry.
-
-Mask API18 rozszerza maskę prewarm o bit 4. Układ poprzednich struktur
-API pozostaje dostępny. JSON67 opisuje uzupełnienia, niezwrócone dowody
-i pozostałe ubytki. Weryfikacja poza grą opisuje review 0.36.34 (`reports/review-0.36.34.md`).
-
-### 0.36.35 / cvdc.74 — dowód i kompozycja przebiegów transparent
-
-Rozszerzenie mask API19 dodaje append-only `transparent_mask_native_color`
-i `transparent_mask_read` oraz osobny bit przechwycenia. Nowy moduł
-`transparent_mask.cpp` wykonuje pełnoobrazowe kopie rzeczywistego RTV0
-przed i po oryginalnym drawie oraz prywatny odczyt głębi fragmentu i
-modyfikowanego D32. Głębia źródłowa pozostaje w obserwowanym stanie odczytu.
-Rozróżniamy trzy strukturalnie zweryfikowane klasy blend. Oryginalny PS
-pozostaje bez zmian, także dla dual-source, który nie otrzymuje dodatkowego
-RTV. Wyłącznie geometryczny replay zero-RT ma własny D32S8 i zapis głębi.
-
-Usunięto niejednoznaczność przeciążenia `stateRead` dla literalnego offsetu
-zero i `uintptr_t`. Native OM wymaga nadal audytowanego callsite, unwind,
-aktywnego holdera i dokładnego dopasowania deskryptorów; pusty RTV1
-identyfikujemy przez rzeczywistą ścieżkę ustawiania render targetów gry 2.5.
-Kopie wszystkich trzech RTV i DSV wykonane w chwili bindu przywracają
-dokładną zawartość deskryptorów po prywatnym draw. Hooki zachowują oryginalne
-argumenty wywołań COM. Nowy rejestr potencjalnych zapisów wykorzystuje
-oddzielny pełny łańcuch typu 1 grafu, łączy oryginalne wywołanie indexed z
-rzeczywistym batch i komponentem oraz sprawdza fence następnej klatki.
-Niepotwierdzony późniejszy zapis pozostawia brak dowodu, a scissor
-udowodnionego zapisu RTV wyznacza wyłącznie obszar potencjalnej eliminacji.
-
-JSON68 rozdziela oryginalną zgodność replay/ID, dowód kompozycji i wyniki
-końcowe. W obu domenach etykietę przypisujemy tylko potwierdzonemu
-właścicielowi przy ścisłym sprawdzeniu głębi i RGB. Konflikty pozostawiają
-nieustalone etykiety, natomiast postoje bez dowodu nie powodują
-uzupełniania masek na podstawie przybliżonej geometrii. Szczegóły GPU,
-budżetu, przeglądu i granic walidacji podano w review 0.36.35 (`reports/review-0.36.35.md`).
-
-### 0.36.36 / cvdc.75 — dokładne stany transparent i RTV2
-
-W raporcie nagrania 0.36.35 potwierdzono 1371 odrzuconych prób,
-1254 poprawnie zidentyfikowane zasoby D32 i RTV0 oraz 728 prób bez
-lokalnego stanu D32. W 453 z tych 728 istniał późniejszy dowód stanu
-D32 z natywnego trackera. Dodatkowo część lokalnie poprawnych D32
-miała niedostępny stan RTV0. Statyczna inspekcja 48 rzeczywistych
-kombinacji VS/PS i blendowania ujawniła sześć odmów materiałów z
-jednoczesnym zapisem Target0 i Target2 (123 drawy). Dwa drawy pozostałej
-kombinacji zapisywały tylko RTV2, z zerową maską zapisu RTV0.
-
-W `render_flow` dodano oddzielną ograniczoną pulę certyfikatów
-transparent, z istniejącą kontrolą budżetu dowodów CPU. Odczyt trackera
-jedynego subresource dla natywnej głębi i koloru wymaga stabilnych
-wpisów mapy, potwierdzonego holdera i identycznej generacji listy. Ścisłe
-RTV0=RENDER_TARGET oraz D32=DEPTH_READ|NPSR (z opcjonalnym PSR) są
-sprawdzane przed i po oryginalnym drawie. Dotychczasowy lokalny stan
-COM zachowuje pierwszeństwo. Tylko rzeczywisty brak wpisu dopuszcza
-odczyt trackera. Pełny dowód rozwiązania pierwszego stanu i kolejności
-submission jest obowiązkowy przed readback. Weryfikacja recording
-odbywa się przed ExecuteCommandLists i zamraża istniejące krawędzie,
-aby legalny późniejszy Reset nie unieważnił dowodu już wykonanego drawu.
-Utrata jednoznaczności mapy, alias, split barrier, zmiana generacji lub
-niepotwierdzony późniejszy slot pozostawiają jawny brak dowodu.
-
-`native_id_shader` rozpoznaje non-dual-source z maską wyjść 1 albo 5.
-Zachowuje oryginalny kod, rzeczywistą konfigurację RTV0/RTV2 i prywatny
-zero-RT z oryginalnym discard. Ponowna statyczna inspekcja dała 47/48
-struktur zgodnych (1369/1371 obserwowanych drawów). Ostatni potok
-nie ma wkładu RGB. W ledgerze nie blokuje RTV0, jeżeli rzeczywista
-maska zapisu tego celu wynosi zero. Możliwe zapisy UAV pozostają pod
-kontrolą. Odczyt końcowy sprawdza dowód stanów także dla późniejszych
-slotów, które mogłyby wykluczyć poprzedni zapis. Potencjalny zapis bez
-dowodu nadal blokuje odpowiedni obszar.
-
-Usunięto zależność dołączenia dowodu właściciela od opcjonalnej diagnostyki.
-Mask API20 jest append-only i dostarcza oddzielne zestawienie przyczyn,
-do 2048 szczegółowych wierszy prób, certyfikaty stanów i statusy slotów
-z rangą późniejszego zapisu. JSON69 zachowuje poprzednie pola i liczy
-odmowy budżetu tylko raz. Przy włączonym Mask and draw-owner details
-zapis `npc_transparent_composition.dds` utrwala kandydata, potwierdzonego
-uczestnika i dwie etykiety opaque dla pikseli z kompozycją. To pozwala
-odtworzyć zmianę etykiet native i sprawdzić jej transfer po DLSS. Nie
-utrwala pełnych surowych buforów RGB i D32 wszystkich slotów. Obraz
-podlega istniejącemu budżetowi 512 MiB kolektora, limitowi miejsca,
-opcjonalnej rezygnacji przy audycie głębi oraz bezpiecznemu sprzątaniu.
-
-Testy GPU i zakres dorobku walidacyjnego opisuje
-review 0.36.36 (`reports/review-0.36.36.md`). Rzeczywista dostępność
-certyfikatów i pokrycie materiałów transparent w grafie gry wymagają
-nowego nagrania.
-
-### 0.36.37 / cvdc.76 — zakres OM i kopia rzeczywistego tagu depth
-
-Audyt 144 przechwyceń 0.36.36 wykazał 532 odmowy `frozen_om` i jedną
-`targets`. `freezeTransparentTargets` wymagał przynależności do mapy
-`g_transparentNodes`, w której znajdowały się wyłącznie `RenderElements`.
-Audytowany bind gry 2.5 odbywa się w `SetRenderTargetsMain`, odmiennym
-węźle. Z zapisanych grafów zidentyfikowano 144 grupy `Transparents`,
-432 węzły rysowania oraz dwa jednoznaczne zakresy OM na grupę.
-Nowa identyfikacja settera pochodzi z pełnego zakresu zakończonego
-unikalnym `EndRenderTargetsMain`. Nie włączamy settera do listy drawów.
-Mapowanie przyjmuje wyłącznie ciągłe unikalne `RenderElements` tej
-samej grupy/rangi, z poprawną kolejnością memberów i przed native copy.
-Draw i jego powtórna kontrola wymagają tego konkretnego settera,
-zamrożonego OM oraz istniejącego certyfikatu żywego RTUse w tej samej
-klatce/list/generacji. Rebind i Reset usuwają poprzedni snapshot.
-W A/B na rzeczywistych shaderach utrwalono trzy RTV i read-only DSV,
-ponownie użyto pierwotnych uchwytów CPU oraz wykonano następny draw
-po odtworzeniu OM. Wyniki porównano bitowo na RTV0/RTV2/D32 i w
-dodatkowej kopii koloru po przywróceniu wiązania.
-
-Drugie rozpoznanie dotyczy 144 odmów rzeczywistego wejścia DLSS
-`native_state_map_unavailable`. Wrapper gry 2.5 `2E8175C` wywołuje
-publiczny SetTag przy `2E818D9` (return `2E818DF`), a dopiero później
-`TransitionTexture` przy `2E818F0`. Weryfikowany `sl.common.dll` 2.14.1
-(SHA256 w manifeście) ma na ścieżce volatile clone sloty vtable
-`transitionResources` 54 i `copyResource` 55. Przy `377D0` wywołuje
-kopię clone, D3D12 backend `81310` przekazuje dokładne zasoby do
-`CopyResource` (slot 17, return `8133D`). Ścieżka przejścia stanów
-`681D0` -> `81170` emituje rzeczywiste `ResourceBarrier` przy `812A1`.
-
-`copy_streamline_depth` zachowuje oryginalną ścieżkę compute. Przy
-niedostępnym stanie źródła dla audytowanego jednego tagu `OnlyValidNow`
-uzbrajamy pasywny zakres TLS do końca oryginalnego SetTag. Kopia jest
-realizowana wyłącznie przy rzeczywistym SDK CopyResource, z tym samym
-flow `debf0c27`, pełnym extenty/subresource, źródłem, listą, generacją,
-potwierdzonym lokalnym stanem `COPY_SOURCE` i bez nieznanej historii.
-Prywatny readback poprzedza oryginalną kopię SDK. Nie wykonuje żadnej
-bariery ani zmiany root/PSO/OM na źródle. Nakładający się/nested Tag,
-duplikat kopii, zmiana scope, alias, nieznane bariery i brak readbacku
-pozostawiają jawny brak certyfikatu. Akceptacja tagu oraz Evaluate
-wymagają także tej samej generacji. Marker zawiera frame, kind oraz
-recording generation; zasoby pozostają w istniejącym budżecie i retire.
-Camera API12 / JSON70 zapisują pierwszą przyczynę, wynik i licznik prób
-kopii, a `snapshot_timing=3` odróżnia kopię przy rzeczywistym SDK copy.
-Zachowano niezależny dowód producenta oraz porównanie jego wyniku z
-rzeczywistym tagiem co do każdego bitu. Szczegóły w
-review 0.36.37 (`reports/review-0.36.37.md`).
+| Qualified normal GBuffer runs | 3193 |
+| Qualified hair runs solid | 18 |
+| Only runs outside the mask range | 7504 |
+| Couple shared with the course outside the chosen family | 187 |
+| Resource entries or other side effects | 244 |
+| Wave or quad operations | 1226 |
+| Operations outside the list of readings and calculations or no output recording | 359 |
+| Unverified PS depth output | 286 |
+
+The results show the first qualification decision. The filter also takes into account the
+early depth, dynamic binding, unusual semantics and unknown flags. Automatic qualification
+requires an accurate pair with GBuffer or solid hair. It retains the usual `discard`.
+Additional depth outputs are limited to two previously audited PS hairs. The exception stencil
+EQUAL has not been extended. Couples sharing with other families do not qualify with this
+method until the steam identifier itself distinguishes their use in the course of the mask.
+
+Version adds all 3211 au dic `mask_cache_250.inc`This includes 3068 new relative 0.34.2 and
+all ten of the audit 5 December (`reports/maski-2026-12-05/raport.md`. Previous lists and
+properties of their entries are preserved. For newly accepted pairs, the host compares before
+creating a PSO replay both hashe DXIL and SHA-256 complete containers. There are existing
+controls on the owner, resources, PSO and graph. New pairs also require a confirmed list of
+triangles and an excluded predication. Budget has been preserved 64 MiB played PSO and
+bytecode and a separate GPU budget. Qualified 1847 containers have a total 17750182 B.
+Distributed are hashe and flags, without game containers. Manifest attaches the sum of both
+lists.
+
+**Mask and draw-owner details** in JSON41 provides `replays`, existing `omissions` and
+`omissions_by_reason`. A successful entry includes a draft and grid ID, NPC label, instances
+range, hash VS/PS, qualifier `cache_pair`, `observed_pair` or `legacy_stage_lists`, PS flags
+and stencil copying information. The entry confirms the recording of the draw and merge in the
+approved grid of the intercepted frame. The pixel data remains the result of resolve and are
+not assigned to individual entries. No geometry binding to the owner may exclude it before
+replay and is observed by the existing owner diagnostic.
+
+The diagnostic lists are located after 4096 ranges. Reason counters also keep omissions
+outside the list limit. We mark the cut of each list. The memory of both copies is included in
+the diagnosis CPU budget. The API7 mask adds one function at the end of `rg_host`, which
+copies both sets under one lock after the Fence of this frame. The ABI of building
+identification remains 2. The original API prefix and the size of the old masks structures
+have been preserved.
+
+Offline verification confirmed the release of the actual pair with cache, the rejection of the
+modified bytecode, blending and the additional stage of geometry, the control of the frame and
+the diagnostic capacity, and the recording of the correct JSON. Release built both DLLs in one
+CMake graph. Verified versions of DLL exports, CRC ZIP and sum of both generated lists. ZIP
+has 960062 B, SHA-256 `969471daf2fcddf163073bb8b13507ad8c50b6ddce92a80a38a785ac8a128761`. The
+games were not started.
+
+## 0.36.0 / cvdc.41 — diagnostics of original rendering
+
+The test edition adds `renderer_id_probe` in JSON42 under the option **Mask and draw-owner
+details**. The section records the observed calls of the original main view renderer before
+filtering through the replay mask, even when the owner or pair of VS/PS are unknown. `draw_id`
+combines entries with the existing diagnostics. The position in the graph is derived
+exclusively from the unique node in the submission chain of type 1. The missing data is
+`null`.
+
+The PSO formats declared by PSO have separate fields from the RTV and DSV targets observed in
+binding. The PSO description requires compatibility of the game context with the observed
+status of the list. The footprint includes descriptors created and copied by the known D3D12
+methods, without certification of the life cycle of the stack. The resource ID given by the
+private object field is used only for correlation in the session. The trace saves metadata. It
+does not read pixels from candidates for the ID buffer and does not modify the rendered
+images. `reed_meshes_session_counts` sees two grids in the known proxy creation pathways. The
+counters refer to the session, so they do not themselves prove the presence of the grid in the
+final frame.
+
+The trail has a limit of 4096. `dropped_draws` reveals the cut, and
+`descriptor_tracking_limited` signals a limit on the register of descriptors. Copys of the
+trace and graph data are located in 8 MiB. Types and functions are added at the end of the
+existing API. The extension version is 1, build ABI 2, mask API 7, camera API 10 and skinning
+API 10. The use of the trace does not change the mechanism of creating masks or selecting
+pose.
+
+Release and separate configuration of Debug with symbols in object files have been compiled.
+WARP's attempt to tap and unplug the device's methods, copy and reuse the descriptors, both
+forms of RTV binding, frame isolation, trace limit and missing links. JSON syntax and export
+of both DLL versions have been tested. ZIP has 970048 B and SHA-256
+`46a4885236f03997b43becc1a4ac1491196558d73d69b9a9107f4ed2456f0aba`. The game renderer test
+remains to be performed.
+
+### Game Test
+
+1. Install the 0.36.0 package in Vortex and see if both DLLs come from it.
+2. Enable **Mask and draw-owner details**, **Post-DLSS RGB** and **Post-DLSS NPC mask**. Also
+   enable 2D and 3D keypoints to try to connect the mask to the pose.
+3. Make a manual captures driver in a jacket, Solomon Reed in a coat and preferably two NPCs,
+   one of which is partially obscured. The default shortcut for a single capture is F8.
+4. In `capture.json`, check the `0.36.0` version, the `42` diagram and the `renderer_id_probe`
+   section with `host_frame` and the `recorded_draws` field. One additional capture after
+   switching off **Mask and draw-owner details** will confirm that the section appears only on
+   request.
+
+An attempt to save ID in the original GBuffer pass is described in the
+[0.36.2](#0362--cvdc43--experimental-id-in-gbuffer) section.
+
+## 0.36.1 / cvdc.42 — reading the texture of the t0 hair pass
+
+The trail from the 0.36.0 version showed that the full-screen hair pass saves `R32_UINT` by
+processing the first `t0` texture channel. The 0.36.1 version tries to read this texture at
+the original draw in the main view. The test only works with the **Mask and draw-owner
+details** enabled. The result is material to determine the meaning of the value, and the mask
+still comes from the replay.
+
+Host checking the original pair VS/PS from audit 2.5 and unambiguous node
+`CRenderNode_HairFullscreenPass` in the submission graph type 1It reads. `t0` by current
+graphics root and the same shader-visible heap, verifies the scalar view and the known state
+of NPSR, and then saves bits of values from `Texture2D<float>.Load` to private `R32_UINT`. The
+source remains in play. Compute restores observed bindings and PSO. The diagnosis budget is 32
+MiB and includes private texture, readable copying, marker and a stack. Resources are released
+by the retire also after cancellation. Full proof requires a Florence, confirmation
+stanu/submission i marker for this frame and the drawing. A second observation of the same
+producer in frame It cancels the reading.
+
+The successful result goes atomicly to `pre_dlss/hair_fullscreen_t0.dds`, even if the user
+does not export native depth. `renderer_hair_source` in JSON43 contains status, cause of lack,
+formats, `host_frame`, `draw_id`, the resource identity relationship with native depth, and
+the number of bit-compatible pixels compared to its snapshot. The native depth in the
+collector is downloaded at a later point. The divergence of content alone does not determine
+whether it is another resource. The missing or unfulfilled reading condition leaves the
+existing files and diagnostic status of `partial`. The extension is added at the end of
+`rg_host`, without changing the ABI build, API mask, camera API and skinning API.
+
+Release and Debug built both DLL. WARP confirmed the compatibility of the bits and read lines
+and rejecting the lack of fence, the unconfirmed submission, the wrong marker and the
+ambiguous draft. JSON for the available and missing file and the content of ZIP. ZIP has
+974481 B and SHA-256 `4accf435431cb4d2bad8281440a39b32242bffe04aac7a270f5df81cb828d782`. The
+games were not started.
+
+### Texture test t0 in game
+
+In Vortex, turn on the release of 0.36.1 with REDGraph cvdc.42. In the collector settings turn
+on **Mask and draw-owner details**, **Post-DLSS RGB** and **Post-DLSS NPC mask**. Turn on the
+manual capture F8 in a normal gameplay with a well-visible character. One NPC is sufficient to
+first check whether the resource corresponds to the depth. The other person and similar
+material are needed later if the values show the instance that needs to be checked in the
+presence of two owners. Check `renderer_hair_source.status` and the `texture_path` field in
+`capture.json`. For `unavailable`, keep the manifest with the `reason` field.
+
+## 0.36.2 / cvdc.43 — experimental ID in GBuffer
+
+**Experimental renderer ID ( native)** is disabled by default. The request opens the owner's
+window only for the needed main view frame. For verified indexed drawing, in groups
+`GBuffer_Solid`, `GBuffer_Discard` and their variants with motion vectors, the host adds the
+private `R32_UINT` target to the original pipeline. Copys the RTV and DSV descriptors on
+binding them and uses the same copies on restoration. D3D12 performs the original call once.
+The label goes to VS from a separate stream per instance and to PS through flat interpolation.
+The original resources, outputs, and shader operations remain tied during drag.
+
+Variants prepare a separate thread with bytecode available when creating the game's PSO. The
+prototype allows a verified DXIL structure and the state of pipeline, including a simple
+`discard`. Variants with Wave, UAV operations, forced depth or depth output from the PS remain
+out of the sample. This includes parts of the material, including the tested variant of Reyes
+jacket with wave. Host adopts a matching pair of DXC alongside REDGraph or a registered
+Windows SDK `10.0.26100.0` x64. The package contains two DLL mods along with licenses and
+manifests. The compiler and processed game shaders are available locally.
+
+Memory of variants descriptions has a limit 1024 alerts and 48 MiB. One readable resource is
+in 96 MiB With alignment, stacks of descriptors and label buffer. The descriptor pool includes
+512 bindings on frameReady-to-use resources return to use after a compatible marker and fence. On
+cancellation, the host releases them by `retire`No ready-made variant, known state or place
+retains the original execution of the game and goes to the counters or test status. Copy ID
+cleans the submission string type 1Reading verifies separate cleaning and copying markers
+associated with the same frame. Incomplete reading of the recorded copy rejects capture.
+
+JSON44 adds `native_renderer_id` and a separate `pre_dlss/npc_renderer_id.dds` file. Positive
+labels map to session NPC ID. Zero means cleaned pixel or recognized owner outside the
+candidate list. `UINT32_MAX` means no confirmed owner in the marked course. Skipped runs may
+leave earlier labels. The whole score range is partial, also when the pixel counter unknown is
+zero. Classical masks and pose endorsements continue to use their own visibility selection.
+New features are added at the end of `rg_host`, retaining the existing prefix.
+
+The verification outside of the game included 11 actual pairs from the 13:32:45 frame
+footprint. Seven pairs formed PSO variants in WARP. Four were rejected due to wave operation
+or depth output in sample frequency mode. A synthetic WARP test returned 32 expected labels,
+including for two owners in one piece and cover cases, discard and stencil. In the same test,
+the original color outputs and both DSV planes were bit by bit. Reading with markers, re-use
+of resources, rejection of lack of cleaning and handling of the missed frame. Both
+configurations built two DLLs. The content and CRC of the Release package were tested. The
+trial in the game remains open.
+
+### Test ID in the game
+
+1. In Vortex, turn on the current package of collectors and see if both DLLs come from it.
+2. Enable **Experimental renderer ID ( native)** and **Native RGB**. Disable the classic
+   masks, keypoints and other diagnostics to isolate the new path.
+3. Make F8 with visible NPCs, preferably in a partially veiled shot by the environment. With
+   `variants_pending`, make another capture in the same scene after preparing variants.
+4. Keep `capture.json` and the entire sample directory. When the ID file is available, compare
+   it with the native RGB of this frame. For `compiler_unavailable`, check the local DXC
+   availability.
+
+## 0.36.3 / cvdc.44 — Diagnosis of omissions
+
+After testing 0.36.2 (`reports/maski-2026-12-07/proba-0362.md`) option **Experimental renderer
+ID ( native)** joins JSON45 section `native_renderer_id.diagnostics`, also when the texture ID
+is not available. Host classifies omitted drawing after confirmed original call instances.
+`background` means recognized owner outside the NPC candidate set. In the absence of proof,
+the group is `unknown`. Drawing with different groups enters each corresponding sum
+`skipped_by_owner` and exactly once to `skipped_by_owner_mask`. Flags 1, 2 and 4 correspond to
+NPC, background and unknown owner.
+
+`skipped_by_reason` gives the first condition that stopped the ID path. `variants` groups
+omissions according to this condition, the owner's mask, confirmed session ID PSO and
+available hashs VS/PS. The preparation of the variant distinguishes the queue, compilation and
+rejection. The number of instances includes a confirmed number of sticks, and
+`uncounted_instance_draws` reveals intermediate calls without such a number. The overall
+`reason_name` is still a summary of the whole sample. The NPC is used for the evaluation of
+separate counters in `diagnostics`.
+
+`limits` saves the threshold, number of hits and type of event separately for the number and
+bytes of PSO descriptions, variants queues, copy of descriptors, instances in the draw,
+label buffer, GPU resources and diagnostic details budgets. PSO hits the limit of descriptions
+using previously rejected descriptions. Hits the limit of descriptors count the bindings at
+which the spaces are missing. The counters refer to the selected frame. Details include the
+2048 groups of variants, and `unlisted_draws` reveals the remaining omissions without losing
+the sums by reason and owner.
+
+The diagnostic readout checks frame and Fence and the sum of all omissions. Copies of
+descriptors are limited to the current task frame, also when the worker reads the previous
+one. The new diagnostic contract is the suffix of `rg_host` with the version of 1. The
+qualification of the shaders and the format of the ID texture remains with 0.36.2.
+
+Tests outside the game confirmed the exact sums for mixed owners, separate causes and limits,
+the behavior of the meters after cutting the details, and the rejection of the wrong frame or
+fence. JSON for saved and unavailable ID image was tested. Both DLLs were built in Release and
+Debug. ZIP to Vortex has 1 011 962 B and SHA-256
+`de12296063ff7035669b4d76d76d72bfc7f13cf5216710cfc040f444a9f789ce`. The games were not
+started.
+
+## 0.36.4 / cvdc.45 — instance label buffer
+
+In the series with 9 December 2026 on the game 2.50 six captures recorded native RGB and
+diagnostics. In five frames there was a label upload limit that included 536 NPC and 197
+drawings with recognized background. None of the six frames recorded an experimental ID
+texture.
+
+The previous allocation burdened the budget with the sum of `StartInstanceLocation` and the
+number of instances in each piece. The IA starts reading labels from the
+`StartInstanceLocation` index, so the place before it serves only to determine the address of
+the beginning of the view. Now the labels are stacked from the end of the 1 MiB buffer. The 15
+slot view starts with the length of the prefix before the labels and ends with the last label
+of this string. Prefixes can overlap and the saved label ranges do not overlap. All views are
+included in the allocation section before the markers. The original draw retains its arguments
+and streams, including the starting index.
+
+JSON46 extends `native_renderer_id.diagnostics` to `instance_upload`. `label_bytes` measures
+the actual label record, `prefix_bytes_avoided` adds up the omitted reservation in the
+accepted draws, and `max_prefix_bytes` also includes attempts rejected at this stage.
+`oversized_views` counts views that would not fit even in an empty buffer. Diagnostics in the
+2 version retains support for the existing size of the structure in the 1 version.
+
+The WARP test recreated the overflow on the previous code for two draperies, two instances
+with the 200 000 starting index. After the change, they checked their labels and logs with a
+zero index, the original per-instance input and `SV_InstanceID`, the view limits, the location
+of the markers and the reading of both diagnostic versions. To test in the game it is enough
+to repeat the captures with **Experimental renderer ID ( native)** and **Native RGB** on. In
+the manifests check the `tagged_draws`, `limits.instance_upload.hits` and the new fields of
+`instance_upload`.
+
+## 0.36.5 / cvdc.46 — WaveActiveBitOr in GBuffer
+
+In the 0.36.4 series, the three actual VS/PS pairs were responsible for 166. The NPC's omitted
+NPCs with the status of `shader_unsupported`. Both PS use `WaveActiveBitOr(i32)` to merge bit
+masks of material layers in the pixel group. The ID recording allows a class with one such
+instruction in PS SM 6.0. Compliance is determined by the options and operand OR, the
+declaration, the flag wave module and the current PSO conditions. Hashe is used for
+diagnostics and selection of samples for the test. Shader wave with `discard` and other wave
+or quad operations are still omitted. The UAV controls, early depth and output interface
+remain in force. The extension adds the entry of the label and private `R32_UINT` output,
+while maintaining the original instruction, control and resources. The format of the mask, the
+JSON46 scheme and the host interface retains versions.
+
+On NVIDIA GeForce RTX 4070 Ti with controller 621.01 compared five original pairs VS/PS with
+cache game 2.50 with variants created by the release code. Three pairs from the last session
+have four goals of GBuffer. Two pairs from previous captures have three goals. A/B/A They
+used synthetic geometry, skinning, texture and layers masks. Five scenarios per pair included
+a zero mask, a single bit, spatially differentiated layer masks, and reversed triangles with
+depth blockages and stencil. Switching material masks changed the GBuffer control output. 25
+comparisons A/B checked together 15 068 160 Bytes. All original GBuffer targets, D32 pixels
+and S8 plane were identical bits. Both positive labels from the same draft were individually
+confirmed and no labels in fragments rejected by depth and stencil tests. DXIL qualification
+tests confirmed handling of the previous cases without wave and rejection of variants with
+another wave operation, second reduction, quad, UAV, early depth or connection wave i
+`discard`The reproduction of clothing covering in actual scenes remains an attempt in the
+game.
+
+## 0.36.6 / cvdc.47 — nonblended hair in native ID
+
+In six captures with 14 December, diagnostics linked 124 hair runs with 28 NPC. The classic
+mask played these runs, and the path of the original ID omitted their `Hair_Opaque` node. In
+the flip of the blond NPC with 10:51:34 on 721 pixels, the label of the person at the back was
+retained.
+
+Host now qualifies a unique node `CRenderNode_RenderElements` group `Hair_Opaque` in the same
+approved type chain 1Node and ready variant pipeline must belong to the same class. Qualifying
+hair requires four GBuffer exits, `SV_DepthLessEqual`, `SV_Position` with an interpolation of
+noperspective samples, `discard`, one sample and D32S8 with test GREATER_EQUAL and stencil
+EQUAL without stencil writing. The depth output retains its own DXIL element index, and the
+additional ID target receives a separate index and row. The original PSO and its descriptors
+return after drawing. We retain the current controls of the owner, resources, frames and
+limits. Blending, UAV, forced early depth and full-screen hair runs are beyond qualification.
+Hashe pairs serve the selection of test samples. ABI, JSON46 and ID format remain consistent
+with 0.36.5.
+
+On RTX 4070 Ti launched five observed pairs VS/PS with cache game 2.50 on synthetic geometry
+and textures. In 30 comparisons A/B/A Four GBuffer targets and both DSV planes were tested.
+All 20 736 000 Bytes of comparison outputs were identical. Each pair recorded two instance
+labels in pixels passing tests. The previous label remained in areas rejected by material,
+depth or stencil. The sample included both depth recording settings, and variants with
+blending or stencil ALWAYS were rejected. 25 comparisons of GBuffer with 0.36.5 and obtained
+bit compatibility.
+
+In the game, turn on **Experimental renderer ID ( native)** and **Native RGB**. Make an F8
+with blond NPC, preferably with another NPC partially covered by hair. If the first capture
+reports the preparation of variants, repeat F8 in the same scene. Compare
+`pre_dlss/npc_renderer_id.dds` with native RGB and retain `capture.json`. Optionally attach
+the classic mask and **Mask and draw-owner details** to the comparison. The actual hair
+coverage in the game remains to be checked.
+
+## 0.36.7 / cvdc.48 — hair_proxy and ID after DLSS
+
+In the series 0.36.6 left 237 pixels with a classic mask label without a positive ID label.
+All related to characters with a rejected run `hair_proxy` (PS `6404cbe7…`The option has four
+GBuffer objectives, `SV_DepthLessEqual`, `SV_Position` in noperspective sample mode and uses
+`SV_ClipDistance` with VS. There is no `discard`and original pipeline has stencil ALWAYS.
+Class is recognized by these features and confirmed `Hair_Opaque`Hashe is used to select a GPU
+sample. We still require GREATER_EQUAL, D32S8, one sample, no blending, UAV side effects,
+stencil recording and forced early depth. Qualification `discard` and stencil EQUAL from
+0.36.6 still based on a separate condition. Combination `discard` and ALWAYS remains outside
+the qualified scope.
+
+At RTX 4070 Ti six attempts were made for A/B/A real pair VS/PS with cache 2.50 on synthetic
+geometry. Both depth recording configurations were compared for two instances, active clip
+distance and depth block with different stencil values. The four goals of GBuffer, D32 and S8
+were bit in all attempts, including 4 147 200 bytes. The label changed only in pixels accepted
+by the original pipeline. The attempts also confirmed the rejection of stencil, blending, and
+improper connection of `discard` with ALWAYS. The GBuffer regression test with wave passed 25
+comparisons.
+
+The new **Experimental renderer ID (Post-DLSS)** switch copy native and output depth in the
+appropriate stages of the same frame and verify the dimensions of the RGB output. The
+collector performs a mapping when reading on the work bag, together with the classic mask, if
+both are needed. The positive labels retain at the existing depth comparison tolerance.
+Incompatible pixels and source `UINT32_MAX` remain unknown. JSON47 reports the counters in
+`post_dlss_renderer_id`. The lack of source ID results in explicit as an inaccessibility
+status of both domains. The source base REDGraph and ABI host remain in accordance with
+0.36.6. The test outside of the game checked the native, independent recording after DLSS,
+common mapping with the classical mask, unrefused depth and lack of source labels. The result
+after DLSS is a spatial mapping of the labels with depth control.
+
+## 0.36.8 / cvdc.49 — diagnostics of rejected pipelines ID
+
+In the 0.36.7 pipeline series `hair_proxy` was rejected 91 times as
+`variant_pipeline_unsupported`. The cause code itself did not indicate an unfulfilled
+condition. JSON48 records in `native_renderer_id.diagnostics.variants[].pipeline_rejection` a
+list of unfulfilled qualification conditions. It includes original `read_mask` and
+`write_mask` stencil and comparison and operations `fail_op`, `depth_fail_op` and `pass_op`
+for both walls. The recording includes D3D12 values and their names, sampling quality and
+number of IA elements. The omissions before the PSO qualification, such as the compilation in
+progress, have `pipeline_rejection: null`.
+
+Worker publishes the qualification result along with the state of preparation of the variant.
+Diagnosis binds it to the confirmed session PSO ID and the applicable reason for omission.
+Additional data enters the existing diagnostic budget. The new function
+`renderer_id_diagnostics_v3` is added at the end of `rg_host`. The previous function retains
+the line sizes and returns the version of 1 or 2 to existing customers. The PSO qualification
+rules and image recording correspond to 0.36.7.
+
+The WARP trial used a `hair_proxy` pair with a 2.50 cache game and given stencil states. When
+depth or stencil writes were enabled, operations on both walls caused separate reasons for rejection.
+With the zero write mask, the same pair created a variant. The test checked the asynchronous
+transfer of diagnostics, counting omissions, rejection of reading before fence, compliance of
+the 1 and 2 versions, and the JSON48 data for the 3 version.
+
+To try to turn on one **Experimental renderer ID** switch and do F8 in the background hair
+scene. When the variant is waiting for compilation, repeat capture in the same scene.
+Additional diagnosis of masks is not needed to save the qualification result.
+
+## 0.36.9 / cvdc.50 — hair_proxy with stencil recording
+
+In captures with 16 December, 0.36.8 version rejected 34 drawing `hair_proxy` with marked
+writing operation for both walls. The saved condition is stencil ALWAYS, read mask `0xE0`,
+write mask `0xFF`, and KEEP, REPLACE operations for both walls.
+
+The collector allows this configuration for `hair_proxy` with `SV_ClipDistance` and without
+`discard`, under the current conditions DXIL, PSO and `Hair_Opaque`. The qualification is due
+to the characteristics of modules and status of pipeline. The variant adjusts the target of
+the labels for the same drawing and uses the original DSV, the state of stencil and dynamic
+`StencilRef`. The separate qualification of the stencil EQUAL retains the condition of lack of
+writing. Diagnostics v3, JSON48 and format ID remain compatible with 0.36.8.
+
+On RTX 4070 Ti performed 12 comparisons A/B/A real pair of shaders with cache game 2.50 The
+tests included both sides of the triangle, two depth recording modes, six values.
+`StencilRef`Four goals of GBuffer, D32 plane and S8 plane gave identical 8 294 400 Bytes. In
+accepted passages stencil received the current `StencilRef`, and the additional goal was given
+a proper label. In the rejected fragments, the control confirmed the behavior of the previous
+values. The test rejected, among other things, other masks, asymmetric operations and the
+recording of stencil at the failure of the test. capture from the game.
+
+## 0.36.10 / cvdc.51 — cache variants of PSO
+
+In the 0.36.9 29 series `hair_proxy` drawings were omitted because 1024 entries occupied PSO
+descriptions created earlier by the game. Slot was provided when creating the original
+pipeline, even before trying to write ID.
+
+Host retains the PSO description and assigns the variant slot at the first eligible drawing in
+the captured frame. The descriptions are limited to 48 MiB and share bytecode only with the
+compatibility of all bytes. With the full 1024 variant cache, the host recovers the place
+after the rejection has been completed or removes the most formerly requested finished variant
+from the frame completed by the GPU. Removed PSO is released by `retire`. Another request can
+reproduce the variant from the preserved description. The tasks in the queue or compilation
+retain their slots.
+
+JSON48 continues to report `pipeline_cache_limit`. The `pipeline_entries` counter refers to
+the lack of available variant slot, and `pipeline_bytes` refers to the PSO and bytecode
+descriptions budget. The transient lack of slot can be repeated in the next frame
+capture.
+
+The WARP trial retained the 1500 descriptions and qualified a pair of `hair_proxy` with game
+cache reported after exceeding the former 1024 description boundary. With the simulated full
+cache, the deletion was checked after the finished fence, protection of the compiled variants,
+recompiling and testing after a temporary lack of slot. The test was performed outside the
+game.
+
+## 0.36.11 / cvdc.52 — hair_proxy with card and stencil recording
+
+The series with 0.36.10 revealed `hair_proxy` with PS `94fa93f8`, whose single `discard`
+triggered the EQUAL rule without writing. Pipeline game had on both sides ALWAYS and KEEP,
+KEY, REPLACE, with `0xE0` and `0xFF` masks.
+
+The ALWAYS/REPLACE rule now allows zero or one of the `discard` instructions provided by
+`SV_ClipDistance` in VS, the conservative `SV_DepthLessEqual` in PS, the exact stencil state
+and the other controls of DXIL, PSO and `Hair_Opaque` node. The qualification is based on the
+code and status of pipeline, without the hash list. We retain the original `discard`, DSV and
+dynamic `StencilRef`. Labels from native ID go to mapping after DLSS with existing depth
+control.
+
+RTX 4070 Ti with a layer of debug D3D12 made 12 tests A/B/A true pair `ced4ca9d`/`94fa93f8`
+with cache 2.50 The two depth recording modes, both sides, six values were compared.
+`StencilRef`, clip distance, cover and three patterns `discard` PS source-controlled texture.
+Four goals of GBuffer, D32 and S8 were bitually identical in all 8 294 400 The test checked
+both instance ID and behavior of the previous ID, depth and stencil in 40 592 fragments
+rejected by `discard`The current EQUAL qualifications have been tested without record and
+ALWAYS/REPLACE without `discard`, as well as the rejection of other masks, asymmetries and
+writing operations at failure. Validation of hair cover and label mapping after DLSS requires
+capture from the game.
+
+## 0.36.12 / cvdc.53 — preparation of ID variants before capture
+
+In the 0.36.11 flip from 17:42:06 two NPC hair cards drawing 867 went to `variant_queued`. The
+same pair of shaders appeared later in the ID. The native ID or ID after DLSS is enabled now
+reported by pipelines in the usual gameplay from the actual indexed drawings
+`CRenderNode_RenderElements` from the main view. The observation checks the identity of the
+associated PSO and the status of the current list. It does not replace the PSO or the goals of
+the game and does not provide proof of the release.
+
+Variants prepare the existing worker. The stencil state serves only the hair priority. Full
+qualification continues to check DXIL and PSO. Background preparation is limited to 6 hair
+reports and 2 remaining on frame. With at least 16 waiting tasks we do not add tasks in the
+background. For the normal GBuffer threshold is 8. The current capture moves its waiting
+variant before the background task and has still a limit of 256 tasks. The background tasks
+use existing cache budgets and do not displace the ready PSOs. The last 128 with 1024 slots is
+available for hair and captures. Once you disable the ID or exit gameplay, the host stops
+reporting pipelinesZ in the background. So far, the reported tasks can be terminated.
+
+The optional suffix of `renderer_id_prewarm` API host has a version of 1. Previous prefixes,
+v3 and JSON48 diagnostics remain consistent. It may still appear `variant_queued` or
+`variant_compiling` when the new PSO appears only in frame capture or background preparation
+failed.
+
+At RTX 4070 Ti it was verified that the worker prepares the actual pair of
+`42fc0fe8`/`58585916` beyond capture and stage one capture uses the ready-made PSO. The
+queue sample checked the limits, the hair reserve, the shift of the pending variant on request
+capture and the protection of the used variant before the removal before the function. The
+games were not started.
+
+## 0.36.13 / cvdc.54 — tracking ID descriptors in long session
+
+In the 0.36.12 209 series with 608 attempts had NPC visible in the play and did not save a
+pair of IDs. All 209 had `target_snapshot` omissions. The trail showed, among other things,
+correct DSV and four unknown RTVs. The old registry had a limit of 32 768 addresses per type
+and stored entries after the stack expired. The flag `descriptor_tracking_limited` remained
+set also after the resource identification or exception error.
+
+The host monitors the `CreateDescriptorHeap` since receiving the device at
+`GpuApi::InitDevice`. For 2.5, it controls the call rate reading and the compliance of the
+indicator with `D3D12CreateDevice` export. For Streamline proxy, it uses the documented
+`QueryInterface` to the base interface. The voltage at the first observed PSO remains
+available, and the diagnostics indicate the cause of the lack of early plug-in. If the devices
+have different verified COM arrays, each call is transmitted by its own array. A private copy
+of RTV and DSV uses the method of the device performing the capture.
+
+The description is assigned to the identity of the COM device, type, range and generation of
+stacks. A private COM observer means to expire without holding a reference to the stack. Host
+unscrews the capture at the closure, and the observer code remains mapped to the end of
+the process. The released range ceases to be known on the next check and is being cleaned
+collectively. A copy from an unknown source invalidates the old description. The limit is 32
+768 entries per type and 4096 stack together. When filling live entries, the new, unobserved
+descriptors have explicit no description and refusal counter.
+
+JSON49 adds `native_renderer_id.diagnostics.bindings`. You can distinguish the lack of list,
+OM and current frame observation, the lack of stack or description of a specific RTV or DSV
+slot, the incompatibility of the format, size, subbasement or sampling, and the limit of
+binding copy. There may be several reasons for using one draw. Summarizing them according to
+the owner's mask regardless of the limit of the variant lines. `descriptor_tracking` contains
+session counters frozen on armament and when calling the final copy. The number of live
+entries is measured after cleaning the expired piles, and the maximum is for entries stored
+between cleanings. The new suffix of the host `renderer_id_binding_diagnostics` has a version
+of 1. The old diagnostics and mask format remain consistent.
+
+A check outside the game passed through 49 152 various slot addresses in subsequent synthetic
+generations. Confirmed the re-use of the address, actual budget filling with live entries, and
+recovery of the site. On WARP it was checked to plug in and unplug the methods of the device,
+RTV and DSV, both calling copying and observing the ties on two lists. Control of the second
+COM board checked the transfer of a private copy to its own method. The attempt to serialize
+confirmed the counters according to the owner also in the absence of both ID files.
+
+In a long in-game acceptance test, enable both ID outputs, RGB, and mask details.
+Start with an F8 capture containing visible NPCs. Start F10 recording and visit
+several districts and interiors. After a longer session and reloading, compare
+`live_entries`, `heaps_retired`, `entry_limit`, and both mask results. For a missing
+ID pair, inspect `skipped_by_check` and `device_dispatch_status` in its manifest.
+
+## 0.36.14 — selected ID masks required
+
+Mod Settings saves the `RejectMissingRendererId` switch. The collector freezes its value
+together with the selection of the results when accepting the request. If the selected ID mask
+is missing after the final frame reading, the collector completes the test before reading
+static rigs and saving files. The log contains the frame number, missing result, reason for
+rendering ID status and available bypass and binding counters for the NPC. Technical reading
+errors retain their own status. REDGraph cvdc.54 and JSON49 scheme remain consistent with
+0.36.13.
+
+## 0.36.15 / cvdc.55 — discard and WaveActiveBitOr in GBuffer
+
+In the 0.36.14 series with 17 December `bfbd4f5d` and `1762cfee` were responsible for 1394
+with 1451 omitted NPC drawings due to `shader_unsupported`. At the 11:22:34 drop, the mark
+tied the first PS with the NPC suit 8195, and the 11:48:22 with a vest, shirt, trousers and
+footwear NPC 25822.
+
+Host qualifies the four-target GBuffer and PS SM 6.0 with a single conditional `discard`
+before `WaveActiveBitOr(i32)`. The manual `discard` must be in the input block before
+branching. The variant retains the original flow of control, reduction and colour recording.
+PSO requires a full sample mask, one sample, full filling without conservative raster and
+white, D32S8 with GREATER_EQUAL and stencil ALWAYS on both walls. Allows KEEP at failure and
+symmetrical KEEP or REPLACE at success. Qualification rejects unverified layouts, other wave
+and quad operations, UAV and forced early depth. ID after DLSS uses existing depth mapping.
+ABI and JSON49 are compatible with 0.36.14.
+
+With RTX release code 4070 Ti, controller 621.01, performed 27 tests A/B/A three original
+pairs with cache 2.50 `c2fbcbe4 / bfbd4f5d`, `561b0b66 / bfbd4f5d` i `80dfaee1 /
+1762cfee`Three additional attempts used a pair without `discard` as a control. All four goals
+of GBuffer, D32 and S8 were battle-compatible in all 20 736 000 Compared bytes. Mixed and
+complete rejection of texture, variable layer mask, both sides of geometry, KEEP and REPLACE
+as well as both depth recording modes. In 82 191 rejected by `discard` i 6729 The previous
+label has been preserved, and both instances have received their own label in the accepted
+fragments. Six additional attempts to regress on the actual hair pair `ced4ca9d / 94fa93f8`
+confirmed the compatibility of further 4 147 200 bytes for stencil EQUAL without writing and
+ALWAYS/REPLACE. Negative controls DXIL rejected another wave operation, second reduction,
+quad, UAV, early depth and `discard` after reduction. Coverage in the game scenes remains to
+be checked.
+
+## 0.36.16 / cvdc.56 — full outside of the body and rejecting the whole capture
+
+In the 0.36.14 dump with 11:18:22 NPC 1180 had 71 entries in the rig of the body. The actual
+grid and runtime binding had by 18 matrix. Confirmed lumber contained all 18 named items from
+the palette, but `LeftHand`, `RightHand`, `LeftFoot` and `RightFoot` were `null` already in 3D.
+So far, the collector exported only entries related to the arrays of this grid.
+
+Skinning API 11 adds the named model-space input to `rg_skinning_sample`. Host retains prefix
+for older customers. The observation already uses existing hooks `SourceDispatch` and
+`UpdateSkinning`. Checks known live pose calls `29b2daa` and `2131500` from the EXE file 2.5.
+The input has sleeping names, parents and model-space under `+0`, `+20h` and `+38h`. The path
+`4e4b4c` and the resource-based position buffers are excluded from this observation. Host
+compares before and after the original call full headers and fairy tales, verifies the
+connection to each confirmed mapping bone, excludes the recognised notations and retains only
+live entry points. Copy and their versions enter into the existing CPU budgets.
+
+JSON50 means the source per point and distinguishes the full body, technical bones and extra
+rigs. The 2D or 3D recording requires 66 anatomical points of the standard humanoid rig for
+each NPC detected after the DLSS. Missing or unrecognized rig, lack of pose, conflict or
+non-verifiable selected projection ends the test before creating a temporary catalog. Frames
+with points outside the image or behind the camera retain geometrical status. The F10 series
+counts `rejected` and continues. Log distinguishes, among others, the NPC from preliminary
+observation, the lack of evidence of palety/world, the inconclusive source and missing bones.
+
+In addition to the game, signatures and goals of both calls were checked in the local PE 2.5
+and the 71 compatibility of the profile names with the saved rig. Tests on the controlled data
+checked the reading of the point outside the palette, the change of entry, divergent positions,
+reference memory and behavior of the API prefix. On the recording side, the lack of a single
+bone in the second NPC, a point outside the frame and behind the camera, incorrect projection,
+the recording of the 3D itself, the empty stage and the RGB itself was checked. The attempts
+rejected did not create files or temporary directories.
+
+## 0.36.17 — wider observation of skinning candidates
+
+Over. 0.36.16 z 18 December: from 18 the tests are saved 7, a 11 rejected (61,1%All rejections
+had a cause. `outside_preliminary_observation`. They were 25 NPC speeches from the final mask,
+of which 17 had a full skeleton in other recorded frames of this session. 5–6 frames host. W 7
+saved frames all 235 NPC occurrences have been reported in patients receiving 66 body points,
+total 15 510 points. Out of them 9808 came from a matched skinning entrance, and 5702 directly
+from the GPU palette. All required projections were available, also 86 points out of frame.
+
+The collector prepares a skinning observation for the sum of the candidates' collections from
+the pre-test weaponry and re-read the frustum on the game thread on the registration. Both
+sets use the existing potential visibility filter, along with uncertain bounces. NPCs with
+zero pixels in the pre-mask also arrive for registration. We fastened animation sources
+complete before opening the host's observation. The set of raw graph root remains limited to
+the pre-visible NPCs, as waiting for all veiled roots could block the end frame's weapons.
+
+The range of observation and the result of the recording of the sources are preserved by the
+reader. JSON51 saves `sample_collection_npc_ids`, `preliminary_visible_npc_ids`,
+`preliminary_frame`, `source_registration_result` and the NPC's end visibility meters in range
+and out of range. Log `Skinning visibility` also provides these counters for rejected tests.
+Static rigs, positions and samples are exported for the NPC with positive `postPixels`.
+`outside_candidate_observation` stands for the newly visible NPC without registration in the
+extended window. Lacks in the observed set and lack of required projection continue to reject
+capture at the selected 2D or 3D annotation.
+
+The CPU and GPU budgets remain after 64 MiB and retain the rejection when overflowing. The
+earlier registration of sources does not alter the evidence of the same frame, selection of
+the palette version or atomic publication. Host cvdc.56 and its ABI remain compatible. After
+implementation in the game check `newly_visible_watched_npcs`, `visible_outside_watch_npcs`,
+rejection of the pose and possible exceedance of budgets. With a quick return of the NPC
+camera outside the frozen set, it may still be necessary to skip the test.
+
+In addition to the game, a combination of non-duplicate collections, empty pre-mask, redm with
+another final set, final reading of only visible ID, raw graph mode, registry error, overflow
+of sources and state cleaning was checked. The attempt to write confirmed the full pose of the
+newly visible NPC from the observed set, the omission of the incomplete pose of the obscure
+NPC, and the absence of any files with the incomplete position of the visible figure, the NPC
+outside the collection or failure of the registration of sources. JSON and the files of the
+three samples taken were checked, including the empty stage and the separate 3D recording.
+
+## 0.36.18 / cvdc.57 — evidence isolation and skinning registration
+
+A review of 0.36.17 revealed four cases requiring improvement before trying in the game.
+Skinning API 12 adds at the end of `rg_host` four methods. `skinning_gpu_owned` and
+`skinning_resolve_owned` also require a generation of owner and observation age. Older methods
+retain signatures and refuse to return a ambiguous result.
+
+`skinning_watch_state` reports the epoch, the state of observation, active copies of sources
+and errors and overflows of this era. Before the original UpdateSkin and after it the host
+separately allows reading of the source under the control of the era. The original is
+performed without blocking our mutex. After cancelling, the old call cannot save the sample or
+mark the new window as overflowing. Also, the metadata errors of append/draw are assigned to
+the owner's window. The collector retains the handles to stop the copy, checks their
+expiration on Running update and only then starts the new preparation of the pose.
+
+`skinning_sources_partial` returns the status of each source. Invalid component or conflict of
+its descriptions excludes only this source. The identical duplicate can share the same
+attachment. A global error or budget overrun remains an capture error. JSON52 and log
+retain the IDs of the rejected sources without memory addresses. The recording and requirement
+of the 66 set of bones still applies only to the NPC visible after DLSS.
+
+The limit of the list of detailed diagnostics of the owners' drawings cuts off only the
+diagnosis, and callback continues to collect evidence of skinning. The verification in the
+game includes a longer series, a quick change of view, canceling and restarting the recording,
+and both modes of diagnostics of the owners.
+
+The regression attempts outside the game on the actual host and collector functions confirmed
+the separation of two generations of owners for one draft and CPU version, the refusal of a
+multi-faceted response of the older API, the rejection of the sample from the old era and the
+lack of a transfer of its error to the new window. The blocked original UpdateSkin after
+resuming does not use the new observation budget. The handle remains fastened during the
+active copy. It has also been checked to record sources of correct, incorrect and repeated, an
+overflowing list of drawings and to accept a complete position of the visible NPC at the error
+of the masked character source. There is no single required bone of the visible NPC still
+rejects capture.
+
+### Receiving 18.12.2026, 17:16:57-17:19:24 recordings
+
+The user performed 49 trials in Cyberpunk 2.5 on 0.36.18, cvdc.57, JSON52. The 35 (71,4%),
+rejected 4 (8,2%), and 10 (20,4%) ended with a technical error. In the previous recording,
+0.36.16 was saved 7 from 18 and rejected 11 from 18 (61,1%), without technical error. The
+combined share of unrecorded attempts fell from 61,1% to 28,6%. These are two different
+gameplay sessions.
+
+The 0.36.18 version has written down the 74 occurrences of the NPC newly visible to the
+preframe thanks to enhanced observation. All four pose rejections concern 7 NPC occurrences
+outside the candidate set (`outside_candidate_observation`), with 17:17:00, 17:17:15, 17:18:42
+and 17:19:18. All 49 sources registration and observations returned 0, without rejected
+sources. Other 10 errors have a common message `skinning snapshot memory budget exceeded; no
+capture published` in the `final_capture` phase. Log does not specify the exact location or
+budget that has overflowed. The diagnosis of the CPU host's budget, GPU host's and collector's
+copy should be separated. For 14 unrecorded attempts have not been created.
+
+W 35 All DDS files and manifests have been checked. Among them 708 NPC visible occurrences
+each has a set 66 body bones, total 46 728 3D points and 2D projection (46 398 in the frame,
+330 outside of him). 21 392 points come from the GPU palette, 25 336 from a matched skinning
+input. All of them 3369 the exported samples have confirmation of the palette and world of the
+drava and the appropriate era, frame Each sample corresponds to the same NPC, the mesh and the
+owner's generation at both the first draft and the GPU proof drawing. There was no repetition
+of the old key in the frames. `draw_id`/`append_sequence` for different generations of owners.
+There was no cutting of the list of owners' drawings or the flag of incomplete observation.
+Twelve inaccessible bones in supplemental components remain explicit, except for the mandatory
+profile 66 bone. Review of the overlay confirms a consistent position of the pose on proven
+characters, also a full pose of drivers partially visible through the window.
+
+All four masks (replay and ID, native and after DLSS) are present. Label numbers match with
+DDS and JSON. Native→post mapping is consistent with point-load rule for all pixels, with zero
+number of rejections by depth control. There was no error sparse mask or truncation diagnostic
+ID. 914 957 z 914 965 positive pixel replay after DLSS with the same label, without label
+conflicts. Additional pixel ID was 43 876 After DLSS (14 754 native).
+
+In some cases, additional pixels ID properly complement the clothes. For NPC 966 o 17:17:09
+replay has 7526 pixels and ID 10 612The game directory binds the missed course
+`a899cba0e323af49591798ae319e21bd` / `d11daf58b2bf656c917253e1de59abfb` z `multilayered`,
+`renderstage_gbuffer_velbuff_regular`, `GarmentMeshSkinned`Replay rejected this course due to
+the stage of geometry or topology on the mesh of trousers, shirt and jacket. On the image of
+the old mask are the clothes defects that the ID method covers. Similarly, NPC 1053 o 17:17:03
+and NPC 1084 o 17:17:06NPC 1710 o 17:17:51 Both masks lack a small area in the area of dark
+glasses/optical implant. There is no proof that the specific course is responsible for this
+area. In the ID among the drawings with the recognized owner of the NPC is registered 699
+omissions due to `rtv_count_mismatch`, zero due to `shader_unsupported` The Shaders with the
+unrecognized owner remain a restriction on this assessment.
+
+There is still penetration of ID labels into the opaque body of vehicles, e.g. 17:18:30 (NPC
+2594/2597), 17:18:33 (3563/3564) and 17:18:48 (3696). The defect already exists in the native
+ID mask. Seven appearances of labels belonging to NPCs not present in the replay cover only
+the areas of vehicles in this recording. These are incorrect visibility labels on the
+bodywork. The suspicion is that the original GBuffer tag is not invalid by blocking geometry.
+
+### 0.36.19 / cvdc.58 — Label Cover Control ID
+
+The passenger pixels remained on the body already in the native ID mask. The previous
+additional MRT could keep the label even when the later drawing without variant ID overwritten
+the depth of the scene. The previous native→post control compared the depth of the scene with
+the depth of the scene after mapping. The same match left the old tag.
+
+`native_id_shader` extends private MRT to `R32G32_UINT`Red channel saves instance label, green
+bits `SV_Position.z` as Uint. In DXIL it updates the signature of the use of the item and the
+PSV dependencies of new outputs. For class with `SV_DepthLessEqual` check in addition whether
+the original PS saves directly From the item. Qualification results from DXIL and pipelineThe
+original preserves its outputs, discard, stencil and DSV. The copy of both channels has a
+common marker, frame and dance. `renderer_id_mask` API1 continues to return labels alone,
+while added `renderer_id_fragments` API2 returns pairs 32-bit values.
+
+After reading, the collector compares the depth of each positive tag to the full native depth
+of geometry of the same frame. With a difference greater than `max(4 ULP(scene_depth), 1e-8)`
+or incorrect depth gives the label uncertain `UINT32_MAX`. 0 still means a cleared pixel or
+known owner from outside candidates. The changed label may refer to geometry blocking the
+unknown owner. The result in JSON53 is in `native_renderer_id.native_depth_validation`
+(`candidate_pixels`, `matched_pixels`, `rejected_pixels`, `nearer_scene_pixels`,
+`farther_scene_pixels`, `invalid_depth_pixels`The native depth becomes the dependencies of
+each ID option, and the disk recording results from the user's choice. After DLSS, the
+collector is already mapping the tested native mask and performing depth control. ID files
+retain one channel R32_UINT. Transparent surfaces and converging depths can remain ambiguous.
+Replay continues to form the basis of the NPC set to export skeletons.
+
+After ten overflows in 49 attempts on 0.36.18, three separate budgets increased
+from 64 to 256 MiB for host CPU, host GPU evidence, and collector copies. Skinning
+API13 adds the limit, usage, and reason flags to `rg_skinning_watch_state` while
+retaining the earlier prefix. Host overflow reasons are scoped to the epoch.
+Rejection logs also retain the collector's first local cause. The additional MRT
+and readback have a budget of 192 MiB (previously 96 MiB). Temporary pair storage
+in the collector counts against the existing 512 MiB image budget.
+
+Review outside the game on RTX 4070 Ti included five actual pairs VS/PS GBuffer classes and
+two pairs of hair (`6404cbe7`, `94fa93f8`), five scenarios each A/B/A GBuffer, D32, and S8. In
+all seven pairs additional blocking of the wood without MRT ID retained 7571 positive pixels
+and left 1176 outdated tags that depth control rejected. Further two pairs of hair
+`42fc0fe8`/`58585916` and `42fc0fe8`/`476a23ff` passed the creation of the PSO variant and
+after five comparisons with identical GBuffer, D32 and S8. In these two cases the original
+shader rejected all fragments with artificial test data, so the test did not confirm a
+positive coverage of these variants. On the material of the last video 66 pair GBuffer passed
+folding and validation of DXIL with new MRT, and 3 pairs without color outputs remain outside
+the ID class.
+
+The actual D3D12 reading test (WARP) checked both API formats, lines with padding and markers,
+fence, size and frame. The collector function test checked the matching and discarded label,
+closer and further stage, incorrect depth and transfer of uncertainty after the DLSS. The host
+test checked the separate budgets of 256 MiB, the exceedance report, the compatibility of the
+older prefix and the isolation of the epochs.
+
+The 0.36.19 test in the game includes captures with drivers and passengers behind the
+bodywork, partly visible by windows and NPC in front of vehicles. Enable RGB and both replay
+masks and ID, and with longer recording also skeletons and diagnostics of rejections. Check
+the coverage of visible shapes, depth counters and new causes of overflow in the log.
+Verification on the actual data remains to be performed by the user.
+
+### 0.36.20 / cvdc.59 — depth identity and skinning memory settlement
+
+The review of the 0.36.19 version showed five areas to improve. In the made change,
+`renderer_id_scene_depth` records the actual geometry resource on the copy before
+SetStreamlineConstants, and `renderer_id_depth_proof` compares its identifier with the DSV IDs
+of all successful instrumentated draws. It also includes backgrounds and unknown owners that
+can overwrite the label. The ids are local to the session and come from the COM metadata of
+the actual resources. DSV mip0 and slice0 correspond to the subresource0 copy of the depth.
+The source resource is attached to the safe release time. The DSV/RTV hooks and their copies
+and the freezing of private descriptors use a common lock, making the metadata correspond to
+the copied descriptors.
+
+We check the unambiguous pre and post position in the same approved type string1. All ID nodes
+must lie in groups prior to pre. Revalidation requires the same signature and the same graph
+objects. Pre and post in one group are additionally bound by the current list control, thread,
+frame and order of copies. JSON54 contains `native_renderer_id.depth_resource_proof`,
+distinguishes the lack of observation, context or source layout error, resource conflict, DSV
+incompatibility and unconfirmed reading. In the absence of proof, the collector considers both
+ID masks to be unavailable. The rule for rejecting missing masks is still due to the user's
+selection. API ID3 adds two functions to the table. The API1 and API2 readings remain
+available.
+
+The GPU Palette Proof Reservation was moved to `copy_palette`, for control pipeline, graph, IA
+range, descriptors and resource state. The sizes of both commit buffers are given
+`GetResourceAllocationInfo`, with a minimum alignment 64 KiB for a buffer. Each booking takes
+place in a limited array `gpu_assets`Release does not create new dynamic entries. The failed
+allocation returns the reservation after the release of private resources, and the recorded
+copy transmits it for withdrawal after the Fence. Both buffers and pin engine instance release
+with the remaining margin of two framesThe settlement ends after the release of all
+references. No increase in the agreed budget 256 MiB.
+
+The closure of the owner's window and the change of the era are synchronized with CPU booking
+and recording errors. The callback started earlier may release its reservation after closing,
+but cannot attach a new one or mark a closed or newer era by mistake. The GPU readback solves
+previously frozen evidence. The collector also checks the condition after the resolution of
+the samples. The local billing includes the volume of the sample vector, bone, entry pose and
+drag trials and instant copies when changing the version.
+
+Skinning API14 adds the memory waiting for Release and error counters to create GPU/readback,
+mapping, allocation information, and preparation pipeline. Saves the first draw and frame
+error along with reason and HRESULT. The `Skinning GPU failure` message goes to the log at the
+final reading also when the later attempt has provided a complete pose. JSON54
+`skinning_observation.budget_at_readback` retains this data with the selected skinning
+diagnostics. The API12 and API13 prefixes retain the old size and API13 retains the active GPU
+evidence counter.
+
+Regress attempts outside the game confirmed the following cases:
+
+- 40 with 46 preserved graphs has the required pre and post and the correct order of the
+  instrumented groups. The other six have no inserted post node. In 35 manifests 0.36.18 all
+  75 874 observed draws with native formats 3/4 goals GBuffer had one DSV inside the frame.
+- The graph function test rejected a change in the signature or set of drawings, a lack and
+  duplicate of the observation point, and an inappropriate submission rank.
+- The WARP tested two actual DSVs, compatibility and source conflict, reversed CPU observation
+  sequence, absent pre point, markery/fence copy ID, and old label reading. COM's real hook
+  test confirmed blocking parallel overwriting while copying the descriptor and correct depth
+  recording after re-use of the game grip.
+- The Palette qualification function for the occupied 256 MiB rejected the unmatching draws
+  of their own causes, without filing Overflow. Only the qualified draw received the cause
+  of the GPU limit. The reservation and release test checked the full pool, keeping the load
+  before fence and until the end of Release and recovering the seat after completion.
+- The era test checked callback halted before booking, closing, refusal of booking and no
+  later error. Confirmed active budget error, new era isolation, GPU crash counters and old
+  API prefixes.
+- Collector functions checked the behavior of the correct mask and the refusal to write
+  native/post ID in the lack of compatibility of the resource or inconsistent metadata.
+
+A re-view of the tracks included the order of the descriptor blocks, the graph identity at
+revalidation, bookings and release, the follow-up race, API errors, and the compatibility of
+the prefix sizes. The attempt of the game remains to be performed by the user. Check the
+0.36.20 on a longer recording with vehicles and full position options. Verify the
+`depth_resource_proof`, `native_depth_validation`, the `gpu_retiring_bytes` values and the
+reasons for rejection.
+
+### Receive 0.36.20 — 2026-12-19 recording
+
+W 146 Tests are recorded 107 captures, 39 rejected, and 0 It ended in a technical error. In
+the previous recording 0.36.18 saved 35 z 49 tests, 4 rejected by an endorsement check and 10
+ended with a budget overflow of skinning. 0.36.20 all recorded frames had compatible DSV IDs
+and complete required skeletons. The maximum budget of skinning was 153,70 MiB CPU and 78,12
+MiB GPU with limit 256 MiB. 27 the trials were rejected due to an unconfirmed Evaluate for 2D
+projection, 8 in the absence of an ID mask, other 4 due to the availability of skeletons. 97
+the missed interval dates shall be a separate counter.
+
+Take 01:05:41 with the vehicle 9508 native pixels and 28391 After the DLSS identical between
+the play and ID, without penetration into the body. The depth control removed 18 The footage
+with the cars was limited. 95 z 107 frames There were pixel rejections by a new native depth
+control. 385958 positive tags, 193637 with a closer and 192321 with the further depth of the
+stage. W frame 00:54:50 The apparent loss of visible clothing formed a regular grid. 95,2%
+vertical and 93,1% the horizontal limits of the defects inside the silhouette were aligned to
+multiples 16 native pixels. In this one frame ID mask lost 77,4% Replay coverings. All
+positive labels that reached the native→post stage have passed depth control after DLSS. In
+this recording, neither the raw depth of the fragment nor the image of native depths were
+recorded, so it is not possible to recalculate the exact difference for a single rejected
+pixel.
+
+Comparison of 0.36.20 (`reports/maski-2026-12-19/porownanie-0.36.20.jpg`) masks
+
+### 0.36.21 / cvdc.60 — depth at VRS and logical identity of DLSS tokens
+
+On the local RTX 4070 Ti confirmed VRS tier2 with the size of the 16×16 tile. The GPU test
+showed that the PS made in 2×2 mode can save the same `SV_Position.z` for four pixels, even
+though their actual DSV depth is different. The result also corresponds to symmetrical errors
+closer/further and the 16×16 grid from the video. The detailed VRS status of the game in those
+frames was not saved. [VRS documentation Direct3D
+12](https://learn.microsoft.com/en-us/windows/win32/direct3d12/vrs)
+
+We do not change the variant of the original PS or the shadow mode of the game. The collector
+retains a positive ID tag at a consistent depth of the fragment and scene according to the
+tolerances. If important values differ, it is allowed only if the native replay after the
+approved GPU resolve assigns the same pixel to the same person. This is independent control of
+the actual depth of geometry and the owner. We do not transfer positive labels from the replay
+to missing ID pixels. Invalid depth, lack of confirmation, other label or ambiguity in the
+replay still indicate the unknown positive tag owner. No tolerance or conditions for rejecting
+the overflowed sparse pool have been changed. The enabled ID option results in a native
+replay, even without selecting its file. This does not trigger post-replay collection or
+post-replay if not needed. JSON55 distinguishes direct compatibility, compatibility confirmed
+by replay and other rejected pixels; the effect passes the existing control after DLSS.
+
+W 2.5 SetConstants i EvaluateFeature independently download FrameToken by a public function
+`slGetNewFrameToken` z explicit frame number. Callsite 7eec97 (return 7eec9d) receives an
+index from the Set function argument, transmitted from the rendered context field +1a0.
+Callsite 228f6a5 (return 228f6ab) retrieves the same index type from the +1a0 context of
+Evaluate. In the installed sl.interposer.dll (SHA-256 w UPSTREAM.json) BA10 exports submit
+arguments to BA30. Implementation compares explicit an index with the last pool object and
+rotates six slots if the index differs. Therefore, a re-request of the same index after
+another call can return a different address, despite the identity of the frame. The address
+itself can also be reused for another index. The old logs had one common reason to reject
+Evaluate; they do not prove that each of the 27 The rejections were due to to token rotation.
+[Public Tracking Contract frames
+Streamline](https://github.com/NVIDIA-RTX/Streamline/blob/main/docs/ProgrammingGuide.md#210-frame-tracking)
+
+Camera API11 also watches the public export of the factory, with symmetrical switching. Copys
+only explicit number and returned identity key, without reading the private FrameToken layout
+and without calling its methods. Receipts are associated with the actual callsite, frame, view,
+observation window and returned object. Registered objects have a limited generation register.
+Incorporation of factories with different objects can be independent; conflicts of indices of
+the same slot, loss of identity, illegible data, overflow or unfinished factory during the
+final inspection invalidate the proof. Only two independently confirmed numbers have to agree.
+We still require one effective Evaluate, compatible viewport, list, identity/extents of
+resources and all GPU controls, mother, position, axis and jitter. Prefictions
+`rg_camera_streamline` API10 retains the existing 336 byte; the copy takes into account the
+customer's capacity.
+
+Set and Tag begin and finish their own observation without mutex during the original. Parallel
+modifications of the same fields or change of observation during Evaluate block the
+certificate. Global counters also include calls started before weapons or cancellation; old
+completions do not override the newer era data. Unobserved Tag can invalidate the record of
+previous global tags of the selected viewport, and the unobserved index binding set; an
+exception requires a stable, independently established other viewport or index. Another set
+after Evaluate invalidates the proof already at the start of the call and retains an earlier
+diagnostic result. JSON55 and 2D rejection log separate the absence of a factory, re-use of a
+slot, non-conformity of a number, viewport or list, original result, number of Evaluate and
+constant/tag changes. Indicators remain purely internal.
+
+The verification outside of the game on RTX 4070 Ti compared the synthetic color target and
+D32 bits in the A/B samples with the original PS and additional ID target. The later drawing
+without the label covered 3640 pixels. The production functions of the collector retained all
+24008 visible pixels in 1×1, 2×2 and with the VRS image on the 16×16 tiles chessboard,
+rejecting all 3640 pixels obscured. Direct control rejected all visible pixels in 2×2 and
+12008 in the chessboard; they were confirmed by replay. Another/emptive replay label,
+incorrect depth, rejection of incompatible depth after DLSS, and the work plan for ID and RGB
+options.
+
+An observer code sample with modeled rotary factory and Set/Tag/Evaluate calls included
+various addresses of the same index, another index, slot recycling before and during the call,
+no factory confirmation, duplicates, data change, incorrect result, viewport and list,
+overlapping modifications, late completion after re-arming and earlier API prefix. Streamline
+in the game was not started. The next pickup should check with `replay_confirmed_pixels` in
+scenes with visible clothes and vehicles, and in the log the exact reasons for possible
+projection rejections and recording of both masks.
+
+### 0.36.22 / cvdc.61 — register RTV/DSV and static equipment NPC
+
+The latest 0.36.21 recording (20 December, 14:39:47–14:49:03) included 104
+attempts, 60 writes, and 44 rejections. Missing IDs caused 34 rejections, including
+30 `no_tagged_draw`. In the long session, the RTV registry reached 32768 entries
+with five heaps still live. `entry_limit` rose to 98290. DSVs had about 1025
+entries. Binding diagnostics showed missing RTV descriptions on NPC passes even
+when their owners were observed. There were no technical or 2D projection
+rejections.
+
+The register is now based on the actual slot range of each stack RTV/DSV, indexing an entry
+without allocation during subsequent copies. The capacity is 1 048 576 slots on type i 4096
+The top limit of the description and revision tables is 72 MiB per type. DSV have an
+additional array explicit descriptions to 40 MiB. The small ones are coming markers life and a
+map of ranges. Resources and piles receive their own COM observer by private date, keeping
+only the shared flag of life. Copyed descriptors retain marker resource. Reading and copy do
+not use expired entries, and snapshot statistics cleans up descriptions of released resources.
+Released pile returns all the reserved capacity. Re-use of the handle receives a new revision.
+No observation, private date error and limit overrun remain explicitJSON56 and binding
+diagnostic API2 retain the size of the existing structure, adding a number `allocated_slots`
+in the old reserve field. `entry_limit` He's counting on refusing to take the pile now because
+of the slot limit. `live_entries` in snapshots takes account of resource redundancies.
+
+The existing separate DSV registry for stencil and audit ModifyDepth has been replaced by the
+same description, device, stack and resource life register. OM, Clear and BeginRenderPass
+bindings are observed together with the original operation under the descriptors' recording
+lock. DSV retains the description frozen on binding, even when CPU later overwrites the slot.
+Explicit description and living resource are required for stencil/ModifyDepth. Prior to the
+private replay without being frozen in the current frame ID holders, we compare the revisions
+of all original descriptors and hold the lock until the restore. This information is missing
+because the restoration of the modified CPU holder could change the actual objectives of the
+game. We maintain the existing conditions of resources, graph and GPU.
+
+In several NPC frames, the 7715 had a complete body except for headphones. Identified materials
+and look grids `mechanic_05` correspond to `citizen__aldecaldos_ma.app`. The standard
+`entMeshComponent` `h1_019_ma_hat__headphones0680` uses a grid `fde3cf9861d1604e`, which was
+not in the owner's map. The former condition of `st.skinned` in the mesh proxy designer
+omitted all such components.
+
+Static owner uses existing hooks SetupRenderProxy, constructor and destroyer of proxy. In the
+local EP 2.5 determined one direct static callsite SetupRenderProxy (715323), w
+`entMeshComponent::CreateRenderingProxy` 7152c8, preceding CreateProxy 715379. In this caller
+RDI stores the component, and the init is in RSP+40h. With the constructor we passively
+recover the actual caller 71537e by RtlVirtualUnwind and we require an identical component,
+init and setup thread. No function detour added CreateRenderingProxyVerification of PE,
+prologue and callsite is a condition of readiness of the owner API2. Proxy generation is
+independent of the subscription limit (4096The label depends on the actual NPC, not on the
+grid or shader name. The static component is disabled from the evidence. world/palety
+skinning. A common resolver of labels supports both ID and replay masks. The session end log
+gives the number of static registrations and rejected construction ranges for the entity. The
+reception in the game remains necessary, including cases of equipment on separate units or
+other proxy paths, which require own proof of the owner.
+
+Out-of-game verification: on D3D12 WARP registered 163840 RTV's actual slots with a known
+resource, in three stacks, followed by a description and release of the source. All its copies
+became inaccessible and the new resource retained its own identity. 1 048 576 slots after
+release of the remaining stacks, including the recording of the last slot. Checked the actual
+setting/unloading of the hooks of the device, calling the original CreateDescriptorHeap,
+CreateRTV/CreateDSV, CopyDescriptors i CopyDescriptorsSimple, slot behavior CreateSampler,
+revisions and change of view with live previous observation, DSV extinction and rejection of
+the re-establishment of handles from another frame. Static PE bytes 2.5 a separate Windows x64
+test with assembler function and real unwind confirmed the recovery of the correct frame and
+rejection of the incompatible component, init, thread, no setup and caller. The owner's map
+test included a change of owner, confirmed transition to skinning, ending the proxy life and
+reuse of the address with the new generation. Two code revisions were performed, including the
+binding paths and the owner. The game was not started. Another attempt should be combined.
+`allocated_slots`, `entry_limit`, `npc_skip_target_snapshot` and cover both masks during a
+longer recording with visible static equipment.
+
+#### Capture of 0.36.22 video in the game (20 December, 16:11–16:18)
+
+110 trials brought 102 records and 8 rejections. The register reserved for 67590 slots RTV and
+1540 DSV. Active entries in snapshots did not exceed 1025 RTV and 54 DSV, and 219 DSV stack
+returned capacity. All limitations/fails of the registry and omissions of `target_snapshot`,
+RTV/DSV `unobserved` and `heap_unknown` were zero in the saved frames. It did not repeat
+`no_tagged_draw`. Six rejections of the ID had a reason for `variant_unsupported`, including
+five with zeroes of visible NPC in the preliminary trial. Two other attempts were rejected due
+to incomplete pose.
+
+The owners of the instance included 19 static grids from the `entMeshComponent` catalogue,
+including 15 head accessories. The grid of the previously omitted headphones of
+`fde3cf9861d1604e` was seen in eight frames in two NPCs. In five visible cases, the replay of
+this component and the ID covered exactly the pixel replay of the owner both natively and
+after DLSS. The extensions confirm the earphone marking in several readable shots.
+
+All 1569 positive labels from the replay in both ID masks have been preserved and no conflict
+of positive labels has been found. The common area is 99,77% positive pixels of replay in both
+domains. Four frames display point-of-view clothing defects, partly present in native RGB. The
+pixels of difference have a zero ID and depth control rejected too few pixels to explain them.
+The source is not yet settled. Separately in 16:14:09 missing NPC face pixels 2033 have a
+unknown status, and its `h0_131_ma_l__middle.mesh` head grid corresponded to the only NPC draw
+`variant_queued` of this frame.
+
+Report and comparison 0.36.22 (`reports/maski-2026-12-20-03622/raport.md`)
+
+### 0.36.23 / cvdc.62 — PSO preparation, frames and diagnostics covering
+
+Analysis of video 0.36.22 identifies separately the lOD extinction in four pieces of clothing,
+rejecting the unblend wave-only class in replay and the pending NPC face variant 2033Inside
+the replay mask 11 086 z 11 091 The missing pixels corresponded to dark RGB native points. The
+pattern was period 64 px, consistent with the discard operation in DXIL GBuffer and depth
+prepass. All four NPCs have passed from proxy to detailed grids. The saved values do not
+determine individually whether the zero tag comes from clear or background
+drawing.`reports/maski-2026-12-20-03622/przyczyny-ubytkow.md`)
+
+On registration, the PSO host shall accept the qualifying arrangement INSTANCE_SKINNING_DATA
+as a guide to the preparation priority. Earlier sources go to the queue of weak references
+limited to 32768 entries. On frame we operate up to eight preliminary character class orders,
+six hairs and two regular GBffers. The queue limits are respectively 12, 16 i 8, a cache 960,
+1024 i 896 Entries. Orders from capture take precedence. Preliminary order postaci/hair
+can replace the finished cold variant after 240 The usual speculation of GBuffer does not
+empty the finished positions. Worker continues to perform the full qualification of PSO and
+DXIL. The preparation record includes the first and last state in the stage, time
+zlecenia/kompilacji, histogram of prewarm results, promotions, publications, actual prepared
+and instrumentated draws. The diagnostic capacity is limited to 2048 PSO and current CPU
+budget. Unobserved condition is not proof of compilation error. With the pending NPC
+candidate's raw material, the collector can resume frame twice, without blocking the renderer,
+in the original five-second limit. If we collect the pose, the entire capture begins
+again with an initial attempt with a new observation after safe release of the previous one.
+JSON57 keeps the numbers repeated frames, and the existing rule of rejection of incomplete
+pose still applies.
+
+Replay expands to qualification `opaque_wave_class` (API mask8). Material `multilayered` o PS
+`d11daf58…` and VS `33f2a6f8…` has previously been overlooked due to zero qualification,
+returning the misleading reason geometry. Now the worker shares the DXIL analysis with ID. We
+require VS with clip distance, PS with a single WaveActiveBitOr, without discard,
+SV_Depth/SV_CoverageFull PSO has four goals expected GBuffer, D32S8, single sample, no blend
+and logic op, GREATER_EQUAL, stencil ALWAYS or disabled, appropriate system
+INSTANCE_TRANSFORMIn replay the recording to the private DSV is included regardless of the
+source DepthWriteMask. The original PS remains unmodified, with unconnected color targets. On
+the draw we require an unambiguous GBuffer before a copy of the native, known list,
+root/topologii/viewportu/scissor, full formats and associated extents RTV/DSV and the source
+identity of the PSO. Class DSV identity is compared to native source resource also with the
+final readback, regardless of the order of recording by the workers. captureWe report lack of
+qualifications as `shader_not_qualified_for_replay`.
+
+On RTX 4070 Ti were performed 16 scripts A/B with original pairs of `33f2a6f8…/d11daf58…`
+games, `a899cba0…/d11daf58…` for source DepthWriteMask ALL and ZERO (in the second case with
+appropriate depth prepass). Used the production classifier, replay descriptor and modification
+ID. Compared 22 118 400 bytes GBuffer, D32 and S8. All were identical bits. Clip distances
+were disabled 5392 pixels per pair, occluder 1176, and reading depths of visible fragments and
+IDs differed about 0 ULP. Negative checks of the blend and depth of ALWAYS were rejected.
+Debug Layer recorded the expected warnings about the private colors of the game's replay and
+the opposite of the full screen.
+
+Raw fragment API3 retains the sentimental 0x40000000 (float32 2.0) in the second component of
+clear R32G32_UINTConfirmed on GPU in 335616 background pixels. The API2 Legacy continues to
+return zero depth for the originally zeroed pixels. JSON57 for the positive replay label
+splits the raw zero-clear, observed zero with important compatible/other depth, incorrect
+depth and raw unknown. For missing zero tests shifts 63, 64 i 65 px inside the same label in
+the X and Y axes. Enters the number of comparisons and repetitions without automatic LOD
+recognition. Post specifies the number of zeros transferred from the native pixel described by
+the replay and their depth compatibility. We do not fill in the deficiencies by interpolation
+or on the basis of periodicality itself. Exact values cb0/cb7 and the identity of t67 on the
+drawings still require separate GPU proof if a distinction of runs is needed.
+
+The user agreed to treat transparent lenses as part of the NPC, like clothing.
+The shader analysis observed 3010 distortion draws in 102 frames at rank54
+(D32S8, the native resource) and 2642 transparent draws in 93 frames at rank56
+(D32, a different resource). The distortion PS writes UAVs. The read-only
+transparent PS blends and executes two discards before multiple wave operations.
+The existing ID-class parser rejects that layout.
+
+The JSON57 `transparent_equipment` diagnostics retain up to 4096 attributed
+ranges from unambiguous Transparents and HologramDepth_and_Distortion groups.
+They record rank and relation to the native copy, PSO states, actual DSV, format,
+size, view flags, and observed state on the same command list. They perform no
+additional draw or depth modification. The next stage requires qualification of
+the read-only transparent class with verified discard, private replay compared
+with the actual transparent D32 at draw time, a separate layer of visible
+fragments, and domain validation for native and post-DLSS. Visible glass can
+supplement its owner's ID after those checks. Ambiguous owners remain explicit.
+Mesh existence and matching shader hashes are insufficient pixel evidence. The
+current release records these diagnostics for later validation of glass masks.
+
+The game was not launched. The pickup should include the first detailed faces after the LOD,
+eye frames, simultaneous recording of both masks and skeletons during the replays and fields
+`preparation`, `replay_coverage_difference` and `transparent_equipment` in capture.json.
+
+The verification of the queue code on an isolated bag with modeled compilation results checked
+the source registration before the preparation was included, the queue handling, the
+preparation cycle, the repeated drawings of the same PSO, the rejection of reading of another
+frame and the choice of cold entry only after the appropriate fence. The resolve production
+attempt on synthetic boards checked the distinction of four types of zeros, raw unknown, the
+64 px period, and the preservation of the existing depth and label conflict control.
+Independent review showed the need for a new preliminary test after the skinning watch
+closure, and the strict connection of DSV and rank with native copy. Both problems were
+corrected and re-examined. The attempt to re-examine the pose requires reception in the game.
+
+### 0.36.24 / cvdc.63 — GBuffer qualification and full PSO preparation cycle
+
+The amendments implement the 0.36.23 review arrangements (`reports/review-0.36.23.md`). API9
+mask, API5 renderer ID, API3 prewarm, v4 variants diagnostics, v2 preparation and transparent
+v2 add functions to maintain the size of existing ABI lines. JSON58 retains new information;
+the collector requires close compatibility of the host build.
+
+GPU Test on RTX 4070 Ti included three actual pairs of four-target GBuffer with a disccard
+before WaveActiveBitOr (PS `be6817ac…`) and two pairs of three-target GBuffer without disccard
+(PS `6797874c…`). W 42 the scenarios were compared 52 752 384 Bytes of original GBuffer, depth
+D32 and stencil S8. They were all bit identical, 240 976 the positive labels had a consistent
+proof of coverage and private depth. DepthWrite ALL/ZERO, clip distance, checker disccard,
+wave differentiation and veil. Negative real-life attempts pipelines with zero RTV records and
+velocity itself, an unusual rate of per-instance stream and declared SV_InstanceID have
+confirmed the refusal of qualification. DXBC ISGN and DXIL ISG1 signatures have been checked.
+The identification of all five pairs and test results are recorded in the manifesto
+`UPSTREAM.json`Qualification in runtime is based on classes, code and state of PSO and actual
+bindings.
+
+A native label map is frozen for all NPCs registered at the time of the weapon. An entity type
+outside the map checks the passive RTTI cache prepared on the game thread. Only proven non-NPC
+receives the background tag. The skinning observation still has a conservative set of
+candidates and its own budgets. The set of required endorsements is the sum of positive labels
+with a replay post and depth-controlled ID post on the selected ID mask. With the native ID
+and pose, we calculate the post visibility internally. The lack of required bones at the end
+of the visible NPC results in the rejection of the entire capture.
+
+The preparation of the replay-only and compile ID analysis has separate modes and diagnostics.
+The retry also includes temporary queue and cache slots, while maintaining the term and limit
+of two repeats. The change of mode does not allocate memory to the ID variant at the replay
+itself. The PSO register slows down expired sources after the worker is finished. The marker
+generation and the COM observer on the source object also protect the replay, skinning and
+camera paths. The watcher does not pin the source, and the host attaches its module before
+installing its vtable. The expired sources postpone clones to the retire. Metadata pipeline
+used by the journal depth are also located on the current D3D object, so the historic census
+entry does not confirm false status after re-use of the address.
+
+JSON58 adds a full matrix of differences raw/resolved/post, owner conflicts, ambiguity and
+actual RTV recording masks. Transparent v2 saves the status of graph, number of qualified
+nodes, state and subresource parameters DSV, draw and Owner flags, instances range and RTV
+masks. The established property of the visible glass geometry still requires proof of D32
+banner and synchronization before the native/post. composition.
+
+Review outside the game included the actual D3D12 WARP with 128 Source PSO (marker, rejection
+of the old generation, recovery of only expired entries and clone retire), isolated schedule
+worker with a real try WARP and CPU resolve code tests, matrix, visibility and serialization
+JSON. Additional review included registration budgets, module life cycle and call integration.
+2.5 remains to be performed, especially with the first visibility of a detailed face, frames
+and longer recording of both masks and annotations. The games were not launched.
+
+
+### 0.36.25 / cvdc.64 — depth prepass, sources of animation and diagnostics of coverage
+
+Host develops the attached 0.6.0 base and retains the prefixes of the existing API. The API10
+mask adds `RG_MASK_SHADER_DEPTH_CLASS` and suffix `coverage_diagnostics` (API1), with a
+separate final capture flag. The collector requires an accurate build cvdc.64 and saves
+JSON59.
+
+Dynamic replay qualification now includes 3RT draws with discard and wave
+operations. The separate colorless DepthPrepass class requires a writing DSV with
+GE, an audited original PS without side effects, stencil ALWAYS, and splitting
+that preserves instance semantics. The DSV must be bound in an unambiguous node
+before the native copy, have confirmed DEPTH_WRITE, and match the final depth
+resource. Replay records geometric visibility evidence. RGB agreement needs
+separate evaluation. For diagnostic requests, blended materials are analyzed
+asynchronously.
+
+Reading the actual owners from the initial sample is independent of detailed diagnostic
+records. Watch takes into account the compatible generation of NPC in total candidates and
+actual drawings. Retry at the outside view transmits only identity and launches a new initial
+sample. It retains the original term, a common limit of two trials and a complete skeleton for
+each finally visible NPC. JSON59 also contains range maps with a regular write of the pose.
+
+Coverage API1 stores to 4096 ranges and the result of their replay, status blended, state
+RTV/DSV and dynamic values of OM. Scope graph includes DepthPrepass, GBuffer,
+PostGBufferOverrides, Transparents and distortion. MaskDetails allows 32 copies of constant
+dithering and possibly selected layer 64×64 t67. The CBV copy retains actual bindings, the second
+dispatch uses a private played SRV based on a live description, with proof of PSR+NPSR all 64
+possible layers, pin, marker and revision. Each unconfirmed condition has its own status. The
+lack of texture status does not block copies of the constants themselves. Data are bit words
+of float32, and the source remains in its state. GPU budget is 4 MiB Scratch allocations and
+one stack 64 KiBThe new diagnostic does not start in the internal pre-test. MaskDetails along
+with ID also retains compact raw tags `npc_renderer_id_raw.dds` before resolve (R32G32_UINT),
+under the control of the image budget and disk. JSON gives the file availability.
+
+The transparent audit reproduces the actual holder of the active RTUse request based on the
+layout 2.5Compares live resource with DSV at the drawing and recognizes the condition at the
+explicit The limit of four such attempts does not use slots for mandatory depth audit. In
+JSON59 there are also rejected tests without assigned ID of proof. The transparent composition
+looks forward to the actual proof of the domain of color and D32, the final veil and the
+transfer native→post.
+
+Review outside the game included 42 scenarios of GPU cache 2.5 for GBuffer, DepthPrepass and
+blended, 144 scenarios of hologram and eight two-stage constants and t67 with the control of
+restored graphic status and compute. Bit tests were carried out on RTX 4070 Ti. WARP confirmed
+the life cycle of the SRV registry and the actual hooki COM dynamic OM states. CPU controls
+included owners and generation of watch, holder requests and JSON contract. The results with
+open reception points were described in `reports/review-0.36.25.md`. The games were not
+launched.
+
+### 0.36.26 / cvdc.65 — material binding, t67 and actual D32
+
+Host is still based on the same versioned 0.6.0 database. The API11 mask retains the previous
+prefixes. Coverage API2 adds a separate getter and extended lines with leaving the API1, its
+size, filtering groups, numbers and dither indices. Collector verifies the exact build and
+saves JSON60.
+
+The statically identified t67 source is `bluenoise_64_rg.texarray` with 64 layers
+of 64×64 pixels in DXGI11 format. `renderer_id_probe` keeps compact reserved slots
+for actual live CPU and shader-visible heaps. Copies have their own revisions and
+retain source metadata. A registry of 3M slots (48 MiB) and separate limits of
+4096 noise sources and 65536 material views avoid multiplying full descriptors
+through ring copies. Resource expiry invalidates each corresponding slot. JSON60
+distinguishes unknown heap, unobserved slot, invalid type, copy, release, limit,
+identity, and state. A revision change before readback invalidates evidence even
+if the private copy is retained.
+
+`DeferredDecals` and `Hair_Opaque` have their own coverage ranges in an approved 1 type graph.
+`native_id_shader` recognizes structurally 3RT metal_base, decal with white 838, sparse
+emissive and separate hair basecolor and hair solid. Asynchronous worker analyses the exact
+DXIL also without dithering, and static direct readings of t8/t10/t33/t74/t67 have a separate
+mask. The connection of SRV with real stuff includes a description, living resource,
+revisions, origins, and state. Passive audit of known 8ad21348, 1f9c77e5 and 8a85545a tags
+compares the holder to the actual SRV. It does not identify the actual compatibility of the
+resource with effects on later material.
+
+The new VS-only qualification includes all empty PS stages, also historical variants. Private
+depth prepass retains VS and its clipping, without color and without impact on the scene
+stencil. Lack of material proof prevents merge of independent geometry to mask. JSON60
+distinguishes class readiness, actual recording of private drawing and DSV compatibility with
+the final native depth. In the recording of 0.36.25 both 114 previously omitted and 251
+previously supported no-PS ranges had a successful material replay of the same grid and owner.
+Four actual VS on the GPU, without extending the hashy list to enforce the qualification.
+
+`render_flow` identifies the right D32 and color based on proven native path of active holder
+and passive unwind frame SetRenderTargetsMain and settera DSV. It retains the accepted
+RTUseBegin from the right Main, generation, holder, native texture ID and revision of the
+actual OM. The multiple of the legal Begin/End other tag does not block D32. The nesting, loss
+of lifetime, bad callsite, denial of the Holder, DSV, color and evil Begin have separated
+statuses. Each new OM, Reset, ClearState, Bundle, render pass and alias invalidates the
+corresponding earlier certifications.
+
+`material_probe` records in MaskDetails a maximum of four ROI evidence to 64×64: two decal,
+one hair basecolor, one banner. The actual material RTV and original draw are tested without
+repeating its PS. It is required to explicit observation of RENDER_TARGET, a single audit COM
+draw, a full match of owner, lists, generation, PSO, graph member and current and frozen OM.
+With private friken RTV/DSV, we retain their own observation and revision, independent of
+original CPU slots. The RT copies return to accurate condition, without changing OM. Infinite
+or NaN half components are distinguished, ±0 does not change the visible RGB. The budget is to
+3 MiB registered read and upload, and uploaded, with both phasers. The ROI is not used for the
+PCs.
+
+For D32 with a confirmed holder, color, read-only DSV and explicit DEPTH_READ
+and NPSR, an optional private dispatch reads the exact float32 bits before and
+after the draw. Require actual R32_TYPELESS and a compatible R32_FLOAT SRV.
+Preserve state, OM, and all known root tables. Raw setters and callback restore
+preserve the tracker. A separate 1 MiB budget covers GPU outputs, two readback
+markers, and individual statuses. The collector compares both D32 ROIs with saved
+native depth bit for bit. Matching positive depth can be compared with the post
+output using the same nearest mapping and existing DepthAgrees. The comparison
+covers changed pixels and retains explicit clear0. Later writes and exact DLSS
+ground truth are outside the scope of this evidence.
+
+Tests outside the game are described in `reports/review-0.36.26.md`. Receiving actual bindings
+and final material visibility requires 2.5 recording. The games were not started.
+
+### 0.36.27 / cvdc.66 — SRV register and identity of the actual pile
+
+In 185 captures 0.36.26 all 1890 readings t67 and 10 196 observing t8/t10/t33/t74
+reported `heap_unknown`. At the same time, each capture included a confirmed GPU readback of t0
+hair, using the same CreateSRV/CopyDescriptors hooks and converting the GPU handle on the CPU.
+The RTV/DSV counters confirmed the early hook connection. Therefore, it was not possible to
+associate the object with the SRV register; the previous status included many specific
+reasons, without their counters.
+
+The lookup of t67 and the materials receives the actual shader-visible head object from
+`auditTable` and the device from the native list after unwrap Streamline, just like the
+working reading of the OM. The register checks the owner of the COM stack, range and stride,
+identity and living mark of the stack. When the stack was not previously registered, it can
+register its current living object, leaving all unobserved slots unknown.
+
+The independent registration of the two fixed consoles of the 2.5 game takes place in the
+existing GpuApi::InitDevice hook, synchronously after the original has been successfully
+returned. We verify the instructions init of both pools and their creation, the ready flag
+setting code, the current device object and the actual stack descriptors. The CPU pool has
+0x28000 slots, the 0xdc240+0x18000 ring, i.e. the 1 000 000 slots. On the familiar device, we
+make sure that its real COM array is hoked. The observation uses engine handles in a confirmed
+range of the initializer's life; the usual hooki records and copies do not dereference the
+global engine structures.
+
+On t67 we pin the actual source stack when registering a GPU copy. After the Fence we require
+the same living stack, revision of the copy and the original view, resource and status of the
+copy. We still apply the state of all layers, the original map of the SRV components, the
+marker and previous conditions of the graphics/compute. Pin restaurant we release by retire.
+We do not change the original disccard, masks or tolerance of depth.
+
+Host cvdc.66, API12 mask, cover API2, JSON61. Suffix host `srv_registry_diagnostics` (v1)
+gives explicit statuses of registration during InitDevice and counters of origin and refusal
+of registration, use of budgets, live views, records, copies and readings. JSON61 saves them
+in `coverage_diagnostics.srv_registry` with indication that they represent the sum of the
+session at the time of readback. Previous API prefixes remain consistent. Test details and
+review in the review of 0.36.27 (`reports/review-0.36.27.md`).
+
+### 0.36.28 / cvdc.67 — conflicts of piles, VRAM and VRS
+
+In the 0.36.27 recording with 62 attempts were saved 18. The register reported 26 900 refusals
+of overlapping ranges. All attempts to read t67 and 2046 bindings of material textures did not
+receive a confirmed view. 43 attempts did not obtain a DLSS certificate after the result of
+Streamline 39.
+
+The SRV register retains separate COM stacks and a private marker of the life cycle of each
+pool. Ranges with different rests relative to the string do not divide slots. Even with equal
+tokens, you can read the actual stack associated with the GPU if its slot has a proven
+history. Unsolved mutation invalidates only matching slots. CopyDescriptors has a source from
+the CPU-only stack. With unambiguously confirmed mutations, we retain the record of the
+remaining stacks, also with a copy of the CPU→visible with equal tokens.
+
+In the case of an exact slot conflict, additional proof of purpose may come from two audited
+sites of the game 2.5. The return 3473b5 concerns CreateShaderResourceView, 335e8f concerns
+CopyDescriptors table graphics. We will re-verify the instructions and data of the unwind, the
+identity of the current allocator, the ticket of the pool published after InitDevice and the
+actual parameters must be consistent. Passive unwind or reading local values do not perform
+the function of the game.
+
+Late registration may reveal a historic collision. The register retains a limited history of
+CPU records, including transit copies. An era associated with the capture cancels earlier
+uncertain claims about SRV and t67, also in the old coverage API. A lookup of depth t0 in
+ModifyDepth and HairFullscreen uses an accurate register and a dedicated limit of depth views.
+We maintain the current conditions of visibility, states, format, preferences of the shaders
+and reading of the GPU.
+
+Streamline 2.14.1 returns the VRAM eWarnOutOfVRAM (39) on the loss of the budget. The path in
+the local sl.common.dll confirms the warning after control of the driver's budget. Before the
+re-allocation, we wait passively for the watermark of the actual reap from the previous
+capture and when cancelling the palettes. The gate does not extend without an end of the
+attempt. Log distributes the warning, other Evaluate errors and budget readings. The
+projection still confirms only the previous full proof, including the correct Evaluate.
+
+W frame 25430 all 4796 pixel mask difference replay/ID NPC 1992 have a raw clear RTV ID and an
+important depth. On RTX 4070 Ti carried out 32 scenarios A/B on real pairs VS/PS with cache
+2.5. The same VRS confirmed bit compatibility 4RT/D32/S8 and ranges ID/replay. Various VRS
+prepass and GBuffer alloys produce 1609–1630 unsaved tags at 2×2. Prepass itself does not
+prove the final visibility of the geometric pixel. Allocation 32 Dithering trials now include
+a reserve of eight for both groups. Passive hooks COM List5 retain information about the base
+rate, combiners and VRS image presence. The content of the image remains unread, so the
+effective foot has explicit No confirmation.
+
+The MASK API13, JSON62. Registry v2, watermark retention and cover VRS API1 are separate
+suffixes preserving the previous prefixes. Test results and review of the 0.36.28
+(`reports/review-0.36.28.md`) as well as loss analysis
+(`reports/maski-2026-12-21-03627/analiza-03628-maski.md`). The reception of the actual states
+of t67/VRS, the efficiency of the memory gate and the label of both masks requires another 2.5
+recording. The games were not started.
+
+### 0.36.29 / cvdc.68 — Instantiated crowd, t67, VRS image and CPU skinning
+
+Recording 0.36.28 confirmed the operation of the SRV registry and GPU memory gateway. All 1914
+t67 samples had a view description, but the data read ended in status `state_unknown`. W 28
+002 Coverage lines were bound by the VRS image. 40 ori dic 137 the trials started did not fit
+in the CPU skinning budget 256 MiBDetails of lost characters and previous measurements are
+preserved by the recording report 0.36.28.
+
+The owners of the omitted silhouettes of Black Sapphire came from the system of the animated
+crowd `entInstancedAnimationComponent`. Audit of 110 paradise templates and 42 inst_club
+showed 1249 classified components and 863 unique keys with grid, AnimSet, animation sample,
+source component name and order class. Keys are in `instanced_crowd_catalog.hpp`. Manifest
+captures the sum of the sources and directory. According to the user's decision, the visible
+crowd from this directory excludes the entire attempt to collect NPC data. The recording of
+its mask and skeleton is postponed. The identification of the live, fastened component and the
+actual grid occurs with the original draw. The raw background tags have a 31 bit, the crowd
+additionally bit is additionally delayed.
+30. Old API ID normalizes both types of tags to the background. New getter
+The owner-raw API4 and its proof of depth can also be documented by frame without positive,
+classic NPC labels, without changing its status in the current API. Effective readback, graph
+proof, marker, fence, common D32 resource and bit equality of the positive depth of each pixel
+as proof of rejection are required. The log and counter of the series are distinguished by
+`ExcludedCrowd`. JSON records the state of the filter, range of observation and counters of
+the lack of inventory. Lack of proof can leave the material for offline qualification. The
+filter includes audited crowd systems and runs supported by the instrumentation ID, not all
+body types in the game.
+
+t67 still requires real SRV, correct description and origin of the copy. Local reading
+requires known status of all 64 layers. In the absence of registration in local barrier
+records, the additional path checks the exact, live COM resource and unique key of native
+tracker 2.5, current and first C0 status for the entire resource, no alias changes,
+split/enhanced and non-depreciated barriers. Evidence still requires the actual order of
+letters prefix/body in ExecuteCommandLists, marker, fence, and recheck of the holder and SRV.
+Texture with incomplete registration has explicit reason for refusal. Dither state API1
+transmits separate layers, flags and native submission proof.
+
+The VRS image is a real R8_UINT related by List5. A GPU copy near the original draft restores
+`SHADING_RATE_SOURCE`. The state can come from the local barrier or from the audited setter of
+the game 2.5 (22f1390 and back COM 22f13fa) and the native tracker and submission chain. A
+separate marker is saved after the original draft. The maps include a maximum of 32 trial,
+65536 bytes on trial, with limits according to runouts. The matrix of each draft retains its
+identity and status. The observation Enhanced Barrier by the actual 80 List7 slot blocks
+evidence based on incomplete barrier history. The results are re-verified at the end of the
+readback. The loss of proof removes unverified payload with JSON. The VRS image content and
+base rate and combinery are preserved as information for diagnosis.
+
+Both CPU skinning limits have been raised to 1 GiB. The GPU budget is 256 MiB. Epoch checks,
+overflows, completeness, release and cancellation remain active. The limit does not constitute
+a whole memory reservation when starting the game.
+
+Host cvdc.68, mask API14, JSON63. GPU tests RTX 4070 Ti and WARP for t67, GPU test VRS for RTX
+4070 Ti, real-time COM hook test, CPU border testing, tag standardization, rejection and
+customer contract have been completed correctly. Details and verification limits are in the
+review of 0.36.29 (`reports/review-0.36.29.md`).
+
+
+### 0.36.30 / cvdc.69 — prepared bodies, VRS and class Hair_Opaque
+
+Owner raw API5 maintains a bit31 for the background tag and bit30 for the component disabled
+from the dataset. The latter now includes both the stationary crowd and the prepared bodies.
+The collector binds it to the classification and generation of the owner in the snapshot. The
+3023 directory of keys comes from 27 templates, 476 apps and 429 confirmed groups. Rejecting
+requires a bit consistent positive D32 end depth, before publishing files.
+
+The API15 mask is added to the mask_material_recovery getter and the intercept flag.
+Additional UAV R32_UINT is allocated to the mandatory sparse resource, with a backup for the
+scene and the current budget. The sparse entry field stores independent bits of extra depth,
+full-frequency material run. Resolve retains a normal label, displays separate proof only for
+the unique common owner with accurate depth. The client checks the identity of both DSV,
+marker and fence, uses proof only for the raw zero/clear, and the result passes a normal
+post-DLSS control.
+
+Private replay GBuffer requires positive readability of the pair, safe PSO and restoreable
+VRS. Two PASSTHROUGH ignore input VRS image during 1×1, then return accurate old
+combinery/rate. Private draw bypasses hook material/VRS diagnostics to not register double
+drafts or enter again under capture mutex.
+
+The new class of Hair_Opaque 3RT retains the conservative SV_DepthLessEqual, discard and
+stencil condition. The GBuffer class with the second discard retains the original VS/PS and
+WaveActiveBitOr. The tests qualify the structure, not the hashy list. Three carefully examined
+shaders extend the catalog only to the diagnosis of t67. The native reading of t67 allows
+independent first-use tracker when proving its condition and lack of current entry, also
+traces the causes of 52–60 refusal. The global state or flag bypass do not allow reading.
+
+JSON64 describes recoveries, owners of prepared bodies and new classes. Hardware results and
+review are in review 0.36.30 (`reports/review-0.36.30.md`). The game was not started during
+the release preparation.
+
+### 0.36.31 / cvdc.70 — scene filters, Hair_Opaque 4RT and actual upload t67
+
+The API16 mask contains new suffixes `renderer_id_empty_observation` (API1) and
+`coverage_dither_uploads` (API1). The Dither state API2 distinguishes the upload certificate
+from the current stock state at the draw. The API2 recovery mask retains the original VRS
+foot. Legacy ID and its DSV proof are of current importance. JSON65 saves separate evidence
+results, counters and filter status.
+
+Hair_Opaque 4RT is eligible by the actual PSO and the audit of the DXIL structure, including 2
+or 3 disccard, the recording of the exact SV_Position.z as SV_DepthLessEqual, EQUAL/KEEP and
+the lack of external UAV recording. The qualified ID variant can provide the finished proof of
+the replay structure without waiting for an independent analysis of the diagnostic material.
+Split draft retains a range of instances, the original VS/PS and the private stencil plane.
+GBuffer without the disccard has a wave class and opaque solid after the code has been
+verified.
+
+The VRS path no longer forces 1×1 or performs an additional private pass. The
+shared merge from normal replay records separate material depth bits at the
+original shading rate with verified GBuffer and DSV bindings. Supplementary label
+evidence requires uniqueness, exact positive scene-depth bits, the matching owner,
+markers, and a fence. Recover only raw clear pixels with positive evidence in the
+ID image. A prepass alone does not establish visible material coverage. With
+incomplete coverage in the remaining passes, keep the classic mask as a separate
+observation and report `replay_only_raw_clear_unproved`.
+
+Reading t67 has an additional track in `noise_upload.cpp`Verified callsite 2.5 copy full
+subresource from upload buffer to COPY list. Observation approves actual commitd resource, its
+generation, layout copy, full 64 layer and the same list/submission on the actual queue.
+Private mirror uses the source of the original upload, saves the marker and its own match
+queue. Expected digest 2 MiB comes from an audit of the actual texture of the game. It is an
+additional control of the content of the observed upload, and the reading of the data is not
+based on a copy of the Asset from the archive. We also require the compatibility of the live
+holder with the flag bypass 0x40, SRV registry, its revisions, the mapping of components and
+the invariability of the resource after upload. The observation of the texture takes place
+without a barrier on its original resource. The myrror resources remain valid until the
+confirmed end of their GPU and the life cycle of the list. The register compares the canonical
+IUnknown at COM interfaces aliases. In case of unconfirmed submission retains limited pins,
+and late setting a hook over another detour REDGraph is rejected. The four candidates pool has
+512 MiB The unconfirmed upload has a detailed reason in JSON, preserving the reason of the
+original native tracker. Legacy diagnostics retains constant without payload from the new
+track.
+
+The empty ID result is available by a separate certificate of actual buffer without positive
+fragments, after clear/seal, checking both markers, Fence, D32 selection and graph. Reading
+status is not a statement of coverage. Additionally, the collector requires a stable register,
+the owner callback of this frame, no positive or ambiguous pixels of independent replay, no
+omitted known NPCs, and a confirmed observation of the banner graph. Unknown omitted draws
+with registered candidates prevents accepting an empty result. Unknown pixels remain explicit.
+
+Receipt runtime still requires Cyberpunk 2077 2.5 captures. Test details and check range
+include a review of 0.36.31 (`reports/review-0.36.31.md`).
+
+### 0.36.32 / cvdc.71 — full directory qualification and ID separation from replay
+
+Both attached cache 2.5 has been re-checked with DXC. The catalog includes 3350 unique PS and
+all 13 017 par VS/PS read with CompiledTechnique. By using a thorough inspection, generating
+an additional ID output and a DXIL host validator, each pair, including 5521 pairs of GBuffer
+and Hair_Opaque families, was tested.
+
+Z 4707 pairs in the contract of the number of targets 3/4 RT 4669 passed folding and
+validation, to 4452 in cvdc.70. Accepted 217 new options, without loss of pre-validated. All
+272 solid hair pairs now have proof of accurate depth. 38 the couple rejects the inspection:
+14 UAV bindings, 16 pair of vehicles with two Wave operations and 8 par billboards vegetation
+with exit SV_Depth. Couples outside the agreed range of runs have explicit status in the
+directory. Z 4669 pair 4427 is static replay candidates, 140 there is no proof of the
+independence of coverage from wave, and 102 does not meet the replay entry contract. All
+require a real PSO and a draft.
+
+`native_id_shader` separates the inspection of the program from the conditions of pipeline and
+private replay. Hair_Opaque require full material outputs and single accurate recording of the
+raster With the dominant return. CFG control retains all original conditions and rejections.
+For a single WaveActiveBitOr we check whether rejections can occur after wave and whether the
+wave result can affect control and coverage. Previous overlay 4RT contract retains separate
+compatibility with hardware tests. Properties not confirmed in split replay can still be
+tested by the original draw with an additional ID output at the exact PSO state. The rules for
+composition of transparent materials have not been extended.
+
+In Fallback historical qualification, the actual PSO according to the replay class can receive
+a new asynchronous inspection after an old state refusal. Other historical reasons for refusal
+retain meaning. All graph, instance, descriptor bindings, stencil, resolution and final depth
+checks in both domains have been retained.
+
+The mask API16 and JSON65 retain the structure. The shader_feature_bits field of preparation
+PSO expands with bits 128, 256, 512 respectively for the independence of wave covering,
+overlay compliance and accurate hair depth. Host and collector share known bit mask. Test
+results and full catalog are described in the review of 0.36.32 (`reports/review-0.36.32.md`).
+
+### 0.36.33 / cvdc.72 — proof of surface DepthPrepass and NPC register
+
+The 0.36.32 session captured 67 frames. The three largest ID flaws were 4265, 3836 and 2748
+native pixels. In their actual DepthPrepass rates were observed, 1×1 and the
+PASSTHROUGH/OVERRIDE combination, respectively, were the foot of the observed VRS image. In
+corresponding GBffer dithering, 1×1 and PASSTHROUGH/PASSTHROUGH. pixeles with the defect were
+found to have a positive depth of the scene and a strict sentimental clear in the ID.
+
+The new diagnostic path prepares variants only for original DepthPrepass draws
+with a nonempty, qualified discard PS. The DXIL extension supports a null output
+signature while preserving the original instructions. The variant adds a
+per-instance label and an R32G32_UINT target with the label and raw raster Z. The
+original PSO preserves D32 and S8 behavior. Rejection reasons include forced early
+depth, UAVs, wave operations, sample frequency, SV_Depth output, and absence of
+discard. Before drawing, require the actual bound DSV, state, revision, recorded
+VRS settings, graph, and unambiguous wrapper. The private DSV snapshot has its own
+pool. Restore the original OM, PSO, and IA slot after the actual draw.
+
+Separate GPU buffers, markers, and readback function retain the status of deficiencies,
+skipped draws, unknown owners, identity D32 and fence. The graph conflict is permanent within
+the sample. Optional Shadow Sources have their own 16 MiB budget, preparation of options for a
+separate queue 16 position and cache 128 PSO. The former worker handles the main tasks first.
+The main pool of Shadow Sources remains 48 MiB.
+
+In a private replay qualified DepthPrepass retains the original foot. A separate optional 4 B
+buffer on the sparse entry saves the closest bits of depth of this course for a given NPC. The
+basic 128 MiB pool and the field of independent material proof are preserved. Resolve confirms
+only unique, accurately consistent with the positive D32 and classical pixel replay label. The
+tag from the original DepthPrepass is a separate proof. The raw Z raster may be different from
+the D32 at the coarse rasterization, which reveals the counter of various bits. Common
+evidence does not replace GBuffer data. The image recording is optional and does not change
+the ID label in this release.
+
+The collector retains the condition of a complete, stable register for an empty ID mask. After
+instability it can re-test when raw observation, an independent mask and a Owner callback are
+correct. There is a common limit of two repeats, the frame selection date, cancellation,
+retire and re-verify. The registry records from both window ends are available in JSON and
+log.
+
+Append-only API mask17 provides `renderer_id_depth_owner_observation` and
+`mask_depth_owner_replay`. JSON66 adds their status, counters and optional images from the
+original and private pass. Packaging and atomic cleaning include both files. Details of A/B
+and review are described in the review of 0.36.33 (`reports/review-0.36.33.md`).
+
+### 0.36.34 / cvdc.73 — Addition of ID mask confirmed by DepthPrepass owner
+
+The user agreed to extend the ID mask to the confirmed pixels of the NPC surface. The
+collector launches the DepthPrepass proof during the final capture, when the native or
+post ID was selected, regardless of the Mask and draw-owner details. The data needed for the
+calculation is also processed without saving the optional DDS files.
+
+The supplement occurs when solving the native ID. It requires a valid primary ID with a
+confirmed D32 identity, a raw Sentinel zero/clear, a positive label of the original
+DepthPrepass, the same unambiguous label of the classic replay and corresponding accurate
+private proof of the positive D32. The depth of the raw tag is controlled for a correct
+positive Z breeder, and the exact compatibility provides independent proof per-pixel. We do
+not loosen the condition of bital proof equality. Coverage of the material from the existing
+material retains priority and separate counters. Options without proof cannot supplement the
+label. Correctly read original positive, background and unknown tags are not overwritten.
+
+The final native mask is transferred to resolution after the DLSS only the current nearest
+source method, with the existing depth compatibility control. The meters distinguish between
+the native complements, correctly moved and rejected points after the DLSS, also per NPC.
+Evidence of material coverage still has an independent result in metadata. No replacement ID
+mask is created for the failed original capture.
+
+Prewarm bit 4 launches separate asynchronous preparation of DepthPrepass variants while
+actually observing the 0 view when the ID is selected. Up to two requests for frame and four
+pending speculative tasks, in the existing separate 16 queue and the 128 PSO cache. Active
+capture demands take precedence over speculative ones, and the current main ID/replay
+before the DepthPrepass queue. Prewarm activation does not run drags or changes the VRS of the
+game.
+
+The API mask18 extends the prewarm mask by the 4 bit. The layout of the previous API
+structures remains available. JSON67 describes additions, unreturned evidence, and other
+flaws. The verification outside the game describes the review of 0.36.34
+(`reports/review-0.36.34.md`).
+
+### 0.36.35 / cvdc.74 — proof and composition of transparent runs
+
+Extension of the API mask19 adds append-only `transparent_mask_native_color` i
+`transparent_mask_read` and a separate capture bit. New module `transparent_mask.cpp`
+performs full-image copies of the actual RTV0 before and after the original draw and private
+reading of the depth of the fragment and modified D32. The source depth remains in the
+observed reading state. We distinguish three structurally verified blend classes. The original
+PS remains unchanged, also for dual-source, which does not receive an additional RTV. Only
+geometric zero-RT replay has its own D32S8 and depth recording.
+
+The ambiguity of the `stateRead` overload for the literal offset zero and `uintptr_t` has been
+removed. Native OM requires still audited callsite, unwind, active holder and accurate match
+of descriptors; the empty RTV1 identifies by the actual path setting the 2.5 target. Copies of
+all three RTV and DSVs made at the moment of the bindu restore the exact contents of the
+descriptors after the private draw. Hooks retain the original COM call arguments. The new
+register of potential entries uses a separate full 1 graph string, combines the original
+indexed call with the actual batch and component and checks the next frame's Fence. The
+unconfirmed later recording leaves no proof, and the Scissor of the proven RTV entry only sets
+up the area of potential elimination.
+
+JSON68 separates the original replay/ID compliance, proof of composition and final results. In
+both domains, we assign the label only to the confirmed owner when checking depth and RGB
+closely. Conflicts leave unset labels, while stops without proof do not make the masks
+replenish on the basis of approximate geometry. Details of the GPU, budget, review and
+validation limits are given in the review of 0.36.35 (`reports/review-0.36.35.md`).
+
+### 0.36.36 / cvdc.75 — exact states of banner and RTV2
+
+The 0.36.35 recording report confirmed 1371 rejected attempts, 1254 correctly
+identified D32 and RTV0 resources, and 728 attempts with no local D32 state. In 453
+of those 728, the native tracker gave later evidence of the D32 state. Some draws
+with valid local D32 state also lacked the RTV0 state. Static inspection of 48
+actual VS/PS and blend combinations found six rejected materials writing both
+Target0 and Target2 (123 draws). Two draws from the remaining combination wrote
+only RTV2 and had a zero RTV0 write mask.
+
+A separate limited banner certificate pool has been added in `render_flow`, with existing CPU
+evidence budget control. Reading the tracker of the only subresource for native depth and
+color requires stable chart entries, confirmed Holder and identical generation of the list.
+The strict RTV0=RENDER_TARGET and D32=DEPTH_READ|NPSR (with optional PSR) are checked before
+and after the original draw. The local state of COM retains priority. Only the actual lack
+of entry allows the tracker to read. Full proof of the first state and order of the submission
+is mandatory before readback. The verification of the recording takes place before
+ExecuteCommandLists and freezes existing edges so that the legal later Reset does not
+invalidate the proof of the already made draft. Loss the clarity of the map, alias, split
+barrier, generation change or unconfirmed later slot leaves explicit without proof.
+
+`native_id_shader` recognizes non-dual-source with 1 or 5 output mask. It retains the original
+code, the actual configuration of RTV0/RTV2 and the private zero-RT with the original discard.
+The restatic inspection gave 47/48 compatible structures (1369/1371 observed drafts). The last
+pipeline has no RGB input. In the leader, it does not block RTV0, if the actual recording mask
+of this target is zero. Possible UAV records remain under control. The final reading checks
+state proof also for later slots that could exclude the previous recording. Potential
+recording without proof continues to block the appropriate area.
+
+The owner's ID is removed from the optional diagnosis. The API20 mask is applied-only and
+provides a separate set of reasons, to 2048 detailed test lines, status certificates and slot
+statuses with a rank of later recording. JSON69 retains the previous fields and counts the
+refusal of the budget only once. When the Mask and draw-owner details are included, the
+`npc_transparent_composition.dds` captures the candidate, confirmed participant and two opaque
+labels for pixel with composition. This allows you to re-create the native label and check its
+transfer after the DLSS. It does not fix the full strict RGB and D32 buffers of all slots. The
+image is subject to the existing budget of 512 MiB collector, the limit of the location,
+optional resignation on the depth audit and safe cleaning.
+
+GPU tests and the scope of the validation article describes the review of 0.36.36
+(`reports/review-0.36.36.md`). The actual availability of certificates and the coverage of
+transparent material in the game graph require a new recording.
+
+### 0.36.37 / cvdc.76 — OM scope and copy of the actual depth tag
+
+The audit of 144 captures from 0.36.36 found 532 `frozen_om` rejections and one
+`targets` rejection. `freezeTransparentTargets` required membership in
+`g_transparentNodes`, which held only `RenderElements` nodes. The audited bind in
+game version 2.5 occurs in a separate `SetRenderTargetsMain` node. The recorded
+graphs showed 144 `Transparents` groups, 432 draw nodes, and two unambiguous OM
+scopes per group. The new implementation identifies the setter from the complete
+scope ending at a unique `EndRenderTargetsMain`. It accepts only contiguous,
+unique `RenderElements` nodes in the same group and rank, in the correct member
+order, before the native copy. Draws and their rechecks require that exact setter,
+frozen OM state, and a live RTUse certificate on the same frame, command list,
+and generation. Rebind and Reset invalidate the previous snapshot.
+
+The A/B test with game shaders froze three RTVs and a read-only DSV, reused the
+original CPU handles, and issued the next draw after restoring OM. The comparison
+checked RTV0, RTV2, and D32 bit for bit, plus a copy of the color after restoring
+the binding.
+
+The second audit investigated 144 `native_state_map_unavailable` rejections of
+the actual DLSS input. The game's 2.5 wrapper at `2E8175C` calls public SetTag at
+`2E818D9` (return address `2E818DF`) before `TransitionTexture` at `2E818F0`. The
+verified `sl.common.dll` 2.14.1 (SHA-256 in the manifest) uses vtable slots 54 for
+`transitionResources` and 55 for `copyResource` on the volatile clone path. At
+`377D0` it calls the clone copy. D3D12 backend `81310` passes the exact resources
+to `CopyResource` (slot 17, return address `8133D`). The state transition path
+`681D0` -> `81170` emits the actual `ResourceBarrier` at `812A1`.
+
+`copy_streamline_depth` retains the established compute path. When source state
+is unavailable for the one audited `OnlyValidNow` tag, a passive TLS scope lasts
+until the original SetTag returns. The additional readback runs at the actual SDK
+CopyResource, with the same `debf0c27` flow, full extent and subresource, source,
+command list, and generation, plus a confirmed local `COPY_SOURCE` state and a
+known history. The private readback precedes the original SDK copy and preserves
+source barriers and root, PSO, and OM bindings. Overlapping or nested Tag calls,
+duplicate copies, scope changes, aliasing, unknown barriers, and missing
+readbacks leave the certificate explicitly unavailable. Tag acceptance and
+Evaluate also require the same generation. The marker contains frame, kind, and
+recording generation. Resources follow the existing budget and retire path.
+
+Camera API12 and JSON70 record the first reason, result, and copy-attempt count.
+`snapshot_timing=3` identifies a copy recorded at the actual SDK call. The
+independent producer evidence and bitwise comparison against the actual tag are
+preserved. The 0.36.37 review contains the details (`reports/review-0.36.37.md`).

@@ -1,28 +1,29 @@
 # Cyberpunk Vision Data Collector
 
-Projekt badawczy pozyskiwania i walidacji danych wizyjnych z Cyberpunk 2077 2.5.
+A research project for collecting and validating visual data from Cyberpunk 2077 2.5.
 
-Mod zapisuje wybrane obrazy RGB, głębię i maski NPC w rozdzielczości natywnej
-lub po DLSS oraz dostępne adnotacje bieżącej pozy animowanej NPC.
-Maska zachowuje oryginalne wycinanie pikseli i głębię zweryfikowanych shaderów.
-Pominięcia zapisuje JSON. Przezroczyste materiały są komponowane na podstawie
-odrębnego dowodu geometrii, właściciela, głębi i końcowego koloru.
+The mod saves selected RGB images, scene depth, and NPC masks at native or
+post-DLSS resolution. It also saves available annotations of current animated NPC
+poses. Mask generation preserves pixel discard and depth behavior for verified
+shaders. The capture JSON records skipped draws. Transparent materials are
+composited using separate evidence of geometry, ownership, depth, and final color.
 
-## Stan projektu
+## Project status
 
-Aktualna gotowość funkcji, wyniki odbioru i kolejne kroki są w [STATUS.md](STATUS.md).
-Szczegółowy kontrakt opisują [specyfikacja moda](docs/mod-specification.md)
-i [dokumentacja integracji REDGraph](docs/redgraph-integration.md).
+[STATUS.md](STATUS.md) tracks feature readiness, validation results, and next
+steps. The [mod specification](docs/mod-specification.md) and
+[REDGraph integration notes](docs/redgraph-integration.md) describe the technical
+contract.
 
-## Licencja
+## License
 
-Kod kolektora jest udostępniany na warunkach
-[PolyForm Noncommercial License 1.0.0](LICENSE). REDGraph i RED4ext.SDK
-zachowują własne licencje MIT.
+The collector code is licensed under the
+[PolyForm Noncommercial License 1.0.0](LICENSE). REDGraph and RED4ext.SDK retain
+their respective MIT licenses.
 
-## Cytowanie
+## Citation
 
-Jeśli publikujesz zbiór danych zebrany przy użyciu kolektora lub wyniki oparte
-na takim zbiorze, zacytuj **Cyberpunk Vision Data Collector** i podaj wersję
-użytą do przechwycenia danych. Dane do cytowania są w [CITATION.cff](CITATION.cff)
-i w opcji **Cite this repository** na GitHubie.
+If you publish a dataset collected with this tool or report results based on such
+a dataset, please cite **Cyberpunk Vision Data Collector** and identify the version
+you used. Citation details are available in [CITATION.cff](CITATION.cff) and under
+**Cite this repository** on GitHub.
